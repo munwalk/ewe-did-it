@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { seedRoom } from './seed';
+import { test } from './test';
 
 const SHOTS = 'screenshots';
 

@@ -14,16 +14,17 @@ it.each([
   [4, 'upTo5'],
   [5, 'upTo5'],
 ])('%i마리면 %s 자리를 쓴다', (count, key) => {
-  expect(slotsFor(info, count)).toBe(info.slots[key]);
-  expect(info.slots[key].length).toBeGreaterThanOrEqual(count);
+  for (const slots of [info.slots, info.slotsWide]) {
+    expect(slotsFor(slots, count)).toBe(slots[key]);
+    expect(slots[key].length).toBeGreaterThanOrEqual(count);
+  }
 });
 
 it('양의 발이 자리의 x, y에 온다', () => {
-  for (const count of [1, 2, 3, 4, 5]) {
-    const slots = slotsFor(info, count);
-    for (let i = 0; i < count; i++) {
-      const { left, top, width } = placeSheep(info, i, count);
-      const { x, y, size } = slots[i];
+  for (const slots of [info.slots, info.slotsWide]) {
+    for (const slot of Object.values(slots).flat()) {
+      const { left, top, width } = placeSheep(slot, info.footAnchor);
+      const { x, y, size } = slot;
       expect(width).toBe(size);
       // 폭 390인 배경에서 발의 위치를 픽셀로 되짚는다
       const W = 390;

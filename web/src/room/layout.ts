@@ -6,21 +6,25 @@ interface Slot {
   size: number;
 }
 
+type Slots = Record<string, Slot[]>;
+
 /** web/public/sheep/sheep.json에서 들판에 쓰는 부분 */
 export interface SheepInfo {
   states: Record<SheepState, { label: string; src: string }>;
   footAnchor: { x: number; y: number };
   /** 'upTo5'는 5마리까지 쓰는 자리다 */
-  slots: Record<string, Slot[]>;
+  slots: Slots;
+  /** PC용 자리. 가운데 폰 너비 띠 대비 %라 0보다 작거나 100보다 크면 띠 바깥이다 */
+  slotsWide: Slots;
 }
 
 /** meadow.webp의 크기 */
 const MEADOW_RATIO = 1170 / 2532;
 
 /** 이 마릿수가 들어가는 가장 작은 배치를 고른다. */
-export function slotsFor(info: SheepInfo, count: number): Slot[] {
-  const fitting = Object.values(info.slots)
-    .filter((slots) => slots.length >= count)
+export function slotsFor(slots: Slots, count: number): Slot[] {
+  const fitting = Object.values(slots)
+    .filter((places) => places.length >= count)
     .sort((a, b) => a.length - b.length);
   return fitting[0];
 }
@@ -29,10 +33,11 @@ export function maxPlaces(info: SheepInfo): number {
   return Math.max(...Object.values(info.slots).map((slots) => slots.length));
 }
 
-/** index는 입장한 순서다. 값은 모두 배경 대비 %이고 foot은 양의 발 위치다. */
-export function placeSheep(info: SheepInfo, index: number, count: number) {
-  const { x, y, size } = slotsFor(info, count)[index];
-  const { footAnchor } = info;
+/** 값은 모두 폰 너비 띠 대비 %이고 foot은 양의 발 위치다. */
+export function placeSheep(
+  { x, y, size }: Slot,
+  footAnchor: SheepInfo['footAnchor'],
+) {
   return {
     left: x - (size * footAnchor.x) / 100,
     // size는 너비 기준이라 높이 기준으로 바꾼다

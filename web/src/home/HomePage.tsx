@@ -1,4 +1,10 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api';
 import { Sheet } from '../ui/Sheet';
@@ -7,23 +13,51 @@ import { useOnce } from '../ui/useOnce';
 
 const item = (state: string, name: string) => `/items/${state}/${name}.webp`;
 
-/** 시안 05의 양들. 위치는 배경 대비 %이고, 그림은 겹치는 순서대로다 */
+/** 시안 05의 양들. 위치는 폰 너비 띠 대비 %이고(wide는 PC용), 그림은 겹치는 순서대로다 */
 const HOME_SHEEP = [
   {
-    style: { left: '16.5%', top: '27.4%', width: '35%' },
+    style: {
+      '--left': '16.5%',
+      '--top': '27.4%',
+      '--width': '35%',
+      '--wide-left': '4.2%',
+      '--wide-top': '33.5%',
+      '--wide-width': '42%',
+    } as CSSProperties,
     walk: true,
     layers: ['/sheep/walk_dusty.webp', item('walk', 'hat_green')],
   },
   {
-    style: { left: '-3%', top: '41.2%', width: '61%' },
+    style: {
+      '--left': '-3%',
+      '--top': '41.2%',
+      '--width': '61%',
+      '--wide-left': '-72.5%',
+      '--wide-top': '40.6%',
+      '--wide-width': '74%',
+    } as CSSProperties,
     layers: ['/sheep/sheep_fluffy.webp', item('fluffy', 'scarf_navy')],
   },
   {
-    style: { left: '51%', top: '38.2%', width: '53.5%' },
+    style: {
+      '--left': '51%',
+      '--top': '38.2%',
+      '--width': '53.5%',
+      '--wide-left': '99.7%',
+      '--wide-top': '40.6%',
+      '--wide-width': '66%',
+    } as CSSProperties,
     layers: ['/sheep/sheep_dirty.webp'],
   },
   {
-    style: { left: '33%', top: '57%', width: '60%' },
+    style: {
+      '--left': '33%',
+      '--top': '57%',
+      '--width': '60%',
+      '--wide-left': '33.5%',
+      '--wide-top': '48.1%',
+      '--wide-width': '74%',
+    } as CSSProperties,
     layers: [
       '/sheep/sheep_sulky.webp',
       item('sulky', 'socks_mustard'),

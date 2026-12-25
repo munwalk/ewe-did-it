@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { addSheep, seedRoom } from './seed';
+import { test } from './test';
 
 const SHOTS = 'screenshots';
 
@@ -11,25 +12,43 @@ async function ready(page: Page) {
   });
 }
 
+/** 넓은 배경을 내려받은 기록 */
+function watchWide(page: Page) {
+  const urls: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('meadow_wide')) urls.push(request.url());
+  });
+  return urls;
+}
+
 /** 겹치거나 화면 밖으로 나간 글자를 찾는다. 스크롤을 끝까지 내린 상태에서 잰다 */
 async function layoutProblems(page: Page) {
   return page.evaluate(() => {
+    const problems: string[] = [];
     window.scrollTo(0, document.body.scrollHeight);
     const box = (element: Element) => element.getBoundingClientRect();
     const column = box(document.querySelector('.scene')!);
+    const wide = matchMedia(
+      '(min-aspect-ratio: 6/5) and (min-height: 500px)',
+    ).matches;
+    // PC용은 띠 바깥에도 양이 있어서 화면 끝을 본다
+    const edge = wide ? { left: 0, right: window.innerWidth } : column;
+    if (wide && document.documentElement.scrollHeight > window.innerHeight)
+      problems.push('세로 스크롤');
+    if (wide && box(document.querySelector('.room-title')!).top < 0)
+      problems.push('방 이름 잘림');
     const actions = box(document.querySelector('.actions .row')!);
     const tags = [...document.querySelectorAll('.tag')].map((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return { text: element.textContent, rect: range.getBoundingClientRect() };
     });
-    const problems: string[] = [];
     if (document.documentElement.scrollWidth > window.innerWidth)
       problems.push('가로 스크롤');
     if (Math.abs(column.width / column.height - 1170 / 2532) > 0.002)
       problems.push('배경 비율');
     tags.forEach(({ text, rect }, i) => {
-      if (rect.left < column.left || rect.right > column.right)
+      if (rect.left < edge.left || rect.right > edge.right)
         problems.push(`잘림: ${text}`);
       if (rect.bottom > actions.top) problems.push(`버튼에 가림: ${text}`);
       for (const other of tags.slice(i + 1)) {
@@ -55,9 +74,11 @@ for (const [width, height] of [
   [360, 780],
 ]) {
   test(`첫 화면 ${width}px`, async ({ page }) => {
+    const wide = watchWide(page);
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await ready(page);
+    expect(wide).toEqual([]);
     await page.screenshot({ path: `${SHOTS}/home-${width}.png` });
   });
 
@@ -65,6 +86,7 @@ for (const [width, height] of [
     for (const long of [false, true]) {
       const name = `meadow-${width}-${count}${long ? '-long' : ''}`;
       test(name, async ({ page }) => {
+        const wide = watchWide(page);
         await page.setViewportSize({ width, height });
         const { code, token } = await seedRoom(count, long);
         // 긴 글자는 구경하는 화면으로 본다. "나"로 줄지 않아 가장 길다
@@ -75,6 +97,7 @@ for (const [width, height] of [
         await expect(page.locator('.tag')).toHaveCount(count);
         await ready(page);
         expect(await layoutProblems(page)).toEqual([]);
+        expect(wide).toEqual([]);
         await page.screenshot({ path: `${SHOTS}/${name}.png` });
       });
     }
@@ -95,17 +118,92 @@ test('짧은 화면은 스크롤되고 버튼은 아래에 붙어 있다', async
   await page.screenshot({ path: `${SHOTS}/short-bottom.png` });
 });
 
-test('PC에서는 가운데에 폰 너비로 보인다', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+/** PC용 배경만 내려받는지 본다 */
+function watchMeadow(page: Page) {
+  const names = new Set<string>();
+  page.on('request', (request) => {
+    const name = request.url().split('/').pop()!;
+    if (/^meadow.*\.webp$/.test(name)) names.add(name);
+  });
+  return names;
+}
+
+for (const [width, height, ...counts] of [
+  [1440, 810, 1, 2, 3, 5],
+  [1920, 1080, 1, 2, 3, 5],
+  [1024, 768, 1, 2, 3, 5],
+  // 아주 넓은 화면, 1.2배에 딱 맞는 화면, 낮은 화면
+  [2560, 720, 3, 5],
+  [960, 800, 3, 5],
+  [600, 500, 3, 5],
+  [1280, 500, 3, 5],
+  [1280, 600, 3, 5],
+]) {
+  const size = `${width}x${height}`;
+
+  test(`PC 첫 화면 ${size}`, async ({ page }) => {
+    const meadows = watchMeadow(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.locator('.home-sheep')).toHaveCount(4);
+    await ready(page);
+    expect([...meadows]).toEqual(['meadow_wide.webp']);
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.documentElement.scrollHeight,
+      ]),
+    ).toEqual([width, height]);
+    await page.screenshot({ path: `${SHOTS}/pc-${size}-home.png` });
+  });
+
+  for (const count of counts) {
+    for (const long of [false, true]) {
+      const name = `pc-${size}-${count}${long ? '-long' : ''}`;
+      test(name, async ({ page }) => {
+        const meadows = watchMeadow(page);
+        await page.setViewportSize({ width, height });
+        const { code } = await seedRoom(count, long);
+        await page.goto(`/r/${code}`);
+        await expect(page.locator('.tag')).toHaveCount(count);
+        await ready(page);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect([...meadows]).toEqual(['meadow_wide.webp']);
+        const scene = (await page.locator('.scene').boundingBox())!;
+        const actions = (await page.locator('.actions').boundingBox())!;
+        expect(scene.height).toBeCloseTo(
+          Math.max(height, (width * 1266) / 3510),
+          0,
+        );
+        expect(scene.x + scene.width / 2).toBeCloseTo(width / 2, 0);
+        expect([actions.x, actions.width]).toEqual([width / 2 - 195, 390]);
+        await page.screenshot({ path: `${SHOTS}/${name}.png` });
+      });
+    }
+  }
+}
+
+test('가로로 눕힌 폰은 넓은 배경을 내려받지 않는다', async ({ page }) => {
+  const wide = watchWide(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  await ready(page);
+  expect(wide).toEqual([]);
+});
+
+test('가로가 세로의 1.2배보다 좁으면 가운데에 폰 너비로 보인다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 1000 });
   const { code } = await seedRoom(5);
   await page.goto(`/r/${code}`);
   await expect(page.locator('.tag')).toHaveCount(5);
   await ready(page);
   const scene = (await page.locator('.scene').boundingBox())!;
   const actions = (await page.locator('.actions').boundingBox())!;
-  expect([scene.x, scene.width]).toEqual([525, 390]);
-  expect([actions.x, actions.width]).toEqual([525, 390]);
-  await page.screenshot({ path: `${SHOTS}/pc.png` });
+  expect([scene.x, scene.width]).toEqual([355, 390]);
+  expect([actions.x, actions.width]).toEqual([355, 390]);
+  await page.screenshot({ path: `${SHOTS}/strip.png` });
 });
 
 test('배치가 바뀌면 순간이동하지 않고 옮겨간다', async ({ page }) => {
