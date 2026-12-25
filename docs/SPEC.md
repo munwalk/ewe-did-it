@@ -86,7 +86,7 @@
 
 - `shears` id, sheep_id, sheared_on(date), created_at
   - (sheep_id, sheared_on) 유니크
-- `knits` id, maker_id, owner_id, kind, color, worn, gifted_at, created_at
+- `knits` id, maker_id, owner_id, kind, color, worn, gifted_at, seen_at, created_at
   - `worn = true`인 것만 (owner_id, kind) 유니크 (부분 유니크 인덱스)
 
 털 깎기와 뜨기는 내 양 행을 `FOR NO KEY UPDATE`로 잠근 뒤 남은 수를 계산한다.
@@ -110,6 +110,8 @@
 | `POST /api/rooms/:code/me/knits` | 뜨기 (kind, color) |
 | `POST /api/rooms/:code/me/knits/:id/gift` | 선물하기 (받을 양 id) |
 | `PUT /api/rooms/:code/me/knits/:id/worn` | 입기, 벗기 |
+| `GET /api/rooms/:code/me/gifts` | 아직 안 본 선물 소식 |
+| `POST /api/rooms/:code/me/gifts/seen` | 선물 소식 읽음 처리 (본 소식의 `ids`) |
 
 `GET /api/rooms/:code`에는 양마다 입고 있는 아이템(kind, color, 뜬 사람)도 넣는다.
 
@@ -182,8 +184,8 @@ IP마다 센다. 넘으면 `TOO_MANY_REQUESTS`
 ## 순서
 1. 상태 계산과 씻기기 규칙 + 테스트
 2. DB와 API
-3. 배포
-4. 입장, 들판, 인증 화면
+3. 입장, 들판, 인증 화면
+4. 배포 (AWS 서버 한 대에 Docker로 화면, API, DB)
 5. 씻겨주기, 소식, 공유 미리보기
 6. 움직임
 7. 털 깎기와 뜨개 (DB, API, 뜨개방 화면)
