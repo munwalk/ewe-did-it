@@ -9,6 +9,7 @@
 | `docs/petting.md` | 쓰다듬기 (예전 내용을 고쳤다) |
 | `docs/badges.md` | 메달 배지 |
 | `docs/extra.md` | 처음, 빈 화면, 떠날 때, 문제가 생겼을 때. `screens.md`보다 우선이다 |
+| `docs/schedule.md` | 목표마다 하는 요일 고르기. SPEC, `screens.md`, `extra.md`보다 우선이다 |
 | `docs/lines.json` | 양이 하는 말 전부 |
 | `docs/prototype/index.html` | 직접 눌러보는 시안. 브라우저로 열면 된다 |
 
@@ -62,6 +63,14 @@
 - [x] "오늘 했어요" 취소
 - [x] 밤 12시가 지났을 때
 - [x] 친구와 동시에 씻겼을 때
+
+## 요일 고르기 (`docs/schedule.md`)
+- [ ] 저장
+- [ ] 계산
+- [ ] 쉬는 날
+- [ ] 요일 고르는 화면
+- [ ] 설정에서 바꿀 때
+- [ ] 테스트
 
 ## 6. 마무리
 - [x] 처음부터 끝까지 폰과 PC 크기에서 눌러보기
