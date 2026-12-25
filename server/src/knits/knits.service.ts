@@ -3,6 +3,7 @@ import { ApiException } from '../common/api-error.js';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inTransaction, lockSheep, type Tx } from '../prisma/transaction.js';
+import { ACTIVE } from '../sheep/active.js';
 import {
   getWool,
   type KnitColor,
@@ -25,7 +26,7 @@ interface Owner {
 export class KnitsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async shear(sheepId: string, today: DateString) {
+  async shear(sheepId: string, today: DateString, now: Date) {
     return inTransaction(this.prisma, async (tx) => {
       await lockSheep(tx, sheepId);
       const sheep = await tx.sheep.findUniqueOrThrow({
@@ -44,7 +45,9 @@ export class KnitsService {
         today,
       });
       if (!result.ok) throw new ApiException(result.reason);
-      await tx.shear.create({ data: { sheepId, shearedOn: toDbDate(today) } });
+      await tx.shear.create({
+        data: { sheepId, shearedOn: toDbDate(today), createdAt: now },
+      });
       return this.readCloset(tx, sheepId);
     });
   }
@@ -76,7 +79,7 @@ export class KnitsService {
       // 같은 사람에게 동시에 선물해도 한 벌만 입게 받는 양부터 잠근다
       await lockSheep(tx, receiverId);
       const receiver = await tx.sheep.findUnique({
-        where: { id: receiverId, roomId: me.roomId },
+        where: { id: receiverId, roomId: me.roomId, ...ACTIVE },
         select: { id: true },
       });
       if (!receiver || receiver.id === me.id) {

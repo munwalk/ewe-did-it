@@ -2,7 +2,7 @@
 
 규칙, DB, API는 이 문서에 있다. 화면, 손동작, 움직임은 아래 문서를 따른다. 서로 다르면 아래 문서가 맞다.
 - `docs/screens.md` 화면과 자리, `docs/roaming.md` 돌아다니기, `docs/petting.md` 쓰다듬기, `docs/badges.md` 배지
-- `docs/extra.md` 처음, 빈 화면, 문제가 생겼을 때 (`screens.md`보다 우선)
+- `docs/extra.md` 처음, 빈 화면, 떠날 때, 문제가 생겼을 때 (`screens.md`보다 우선)
 - `docs/lines.json` 양이 하는 말, `docs/BUILD.md` 만드는 순서
 
 ## 흐름
@@ -29,6 +29,12 @@
 - 인증하면 `clean_on = 오늘`. 같은 날 다시 눌러도 결과는 같다
 - 목표는 매일 하는 것만 받는다. 1~7자
 
+### 인증 취소
+- "오늘 했어요"를 누르면 서버에 바로 저장하고, 화면에는 5초 동안 "취소"를 보여준다. 서버는 10초까지 받아준다
+- 인증할 때 누르기 전의 `clean_on`을 `checkins.prev_clean_on`에 적어둔다. 취소하면 기록을 지우고 `clean_on`을 그 값으로 되돌린다
+- 날짜가 아니라 마지막 기록을 본다. 누른 다음 자정이 지나도 취소할 수 있다
+- 욕탕에서 했거나, 누른 다음에 털을 깎았거나, `prev_clean_on`이 없는 예전 기록이면 `CANNOT_UNDO`
+
 ### 씻겨주기
 한 단계만 깨끗해진다.
 
@@ -43,6 +49,7 @@
 - 자기 양, 뽀송한 양, 털 깎은 날의 양, 다른 방의 양은 씻길 수 없다
 - 기록 추가와 `clean_on` 변경은 한 트랜잭션으로 한다
 - 씻겨줘도 인증한 것으로 치지 않는다
+- 친구와 동시에 씻기면 늦은 쪽은 `ALREADY_WASHED`를 받고 기록이 남지 않는다. 누가 먼저 씻겼는지(`washedBy`)와 지금 상태(`state`)를 같이 돌려준다
 - 더러운 내 양을 욕조에 넣으면 "오늘 할 일 했어?"를 묻는다. "했어!"를 누르면 씻기기가 아니라 인증 API를 부른다. 성공하면 욕탕이 열리고, 중간에 그만둬도 인증은 된 거라 뽀송하다
 
 ### 털 깎기
@@ -86,6 +93,16 @@
 - 닉네임 1~10자, 방 이름 1~15자
 - 방 코드는 추측하기 어려운 10자 이상의 무작위 문자열
 
+### 나가기와 쉬기
+들판에 있는 양은 `left_at`과 `resting_at`이 모두 빈 양이다. 방의 양, 사람 수, 인원 제한, 이름 겹침, 씻기기, 선물은 모두 이 양만 본다.
+
+- 나가면 `left_at`에 시간을 적는다. 양과 기록은 지우지 않는다. 떠준 옷과 지난 소식의 이름이 남는다. 되돌릴 수 없다
+- 나간 양의 쿠키와 되찾기 링크는 못 쓴다. 되찾기 링크로 오면 `SHEEP_LEFT`. 모두 나가도 방은 지우지 않는다
+- 방을 안 연 지 7일이 넘은(8일째부터) 친구의 양은 방에 있는 누구나 쉬게 할 수 있다. 목표를 했는지와 상관없다. `resting_at`에 시간만 적고 다른 기록은 바꾸지 않는다
+- 며칠째인지는 `last_seen_at`의 한국 날짜로 센다. 주인이 방을 열 때 하루 한 번만 고친다
+- 쉬는 양의 주인이 방을 열면 저절로 돌아온다. 자리가 없으면 자리가 날 때까지 기다리고, 같은 이름이 생겼으면 이름만 새로 정한다
+- 돌아오기와 입장은 방 행을 잠그고 센다. 잠그는 순서는 방 먼저, 양 나중이다
+
 ### 로그인 없이 구분하기
 - 입장하면 무작위 토큰을 만들어 httpOnly 쿠키에 넣는다. DB에는 해시만 저장한다
 - 방마다 쿠키가 따로 있다. 한 사람이 여러 방에 들어갈 수 있다
@@ -95,9 +112,10 @@
 
 ## DB
 - `rooms` id, code(유니크), name, created_at
-- `sheep` id, room_id, nickname, goal, token_hash(유니크), clean_on(date), medals_seen(jsonb), created_at
-  - (room_id, nickname) 유니크
-- `checkins` id, sheep_id, done_on(date), bathed, created_at
+- `sheep` id, room_id, nickname, goal, token_hash(유니크), clean_on(date), medals_seen(jsonb), left_at, resting_at, last_seen_at, created_at
+  - `left_at`과 `resting_at`이 빈 것만 (room_id, nickname) 유니크 (부분 유니크 인덱스)
+  - `last_seen_at`을 만들 때 이미 있던 양은 마이그레이션한 시간으로 채웠다
+- `checkins` id, sheep_id, done_on(date), bathed, prev_clean_on(date), created_at
   - (sheep_id, done_on) 유니크
 - `washes` id, sheep_id, washer_id, washed_on(date), seen_at, created_at
   - (sheep_id, washed_on) 유니크
@@ -117,12 +135,17 @@
 | 요청 | 하는 일 |
 |---|---|
 | `POST /api/rooms` | 방 만들기 |
+| `GET /api/me/rooms` | 이 기기의 쿠키로 찾은 내 방 목록. 자세한 건 아래 "내 방 목록" |
 | `GET /api/rooms/:code` | 방, 양 전체, 내 정보. 자세한 건 아래 "방 보기" |
 | `POST /api/rooms/:code/sheep` | 입장. 토큰을 한 번만 돌려준다. 이미 내 양이 있으면 `ALREADY_JOINED` |
 | `PATCH /api/rooms/:code/me` | 이름과 목표 바꾸기 (`nickname`, `goal`). 보낸 것만 바꾼다. 이름이 겹치면 `NICKNAME_TAKEN` |
 | `POST /api/rooms/:code/me/checkin` | 오늘 했어요. 욕조에 넣고 "했어!"를 눌렀으면 `bath: true` |
+| `DELETE /api/rooms/:code/me/checkin` | 방금 한 인증 취소. 되돌아간 `state`를 준다 |
+| `DELETE /api/rooms/:code/me` | 방에서 나가기 |
+| `POST /api/rooms/:code/me/return` | 쉬는 동안 같은 이름이 생겼을 때 새 이름으로 돌아오기 (`nickname`) |
 | `POST /api/rooms/:code/me/recovery` | 되찾기 링크에 넣을 내 토큰 |
 | `POST /api/rooms/:code/sheep/:id/wash` | 씻겨주기 |
+| `POST /api/rooms/:code/sheep/:id/rest` | 오래 안 온 친구의 양 쉬게 하기. 이미 쉬고 있어도 성공. 7일이 안 넘었으면 `NOT_AWAY` |
 | `GET /api/rooms/:code/me/news` | 소식. 씻겨준 것과 선물을 최근 순으로 20개 |
 | `POST /api/rooms/:code/me/news/seen` | 소식 읽음 처리 (본 소식의 `ids`) |
 | `POST /api/rooms/:code/recover` | 토큰으로 쿠키 되살리기 (`token`, `replace`) |
@@ -142,11 +165,19 @@
 - 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
 - 상태는 서버에서 계산해서 준다. 털 깎은 날은 `shorn`
 - 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 입은 옷(`wearing`: kind, color)
-- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`)
+- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days)
+- `today`: 서버가 정한 오늘 날짜. `untilTomorrow`: 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다
+- `resting`: 쉬던 내 양이 아직 못 돌아왔으면 이름과 이유(`ROOM_FULL`, `NICKNAME_TAKEN`). 이때 `me`는 `null`이다. 쉬는 양으로 다른 요청을 하면 `RESTING`
 - 옷을 누가 떴는지는 옷장에서만 보여준다
 
+### 내 방 목록
+- 방마다: 방 코드와 이름, 내 양의 이름과 상태, 입은 옷, 오늘 인증했는지, 빠진 날(`missedDays`)
+- 나간 방은 빼고, 쉬는 양의 방은 넣는다
+- `last_seen_at`이 최근인 순서로 준다. 하루 한 번만 고치는 값이라, 같은 날의 순서는 화면이 이 기기에 적어둔 것(localStorage)으로 맞춘다
+
 ### 쿠키
-- 방마다 따로. httpOnly, SameSite=Lax, 배포 환경에서만 Secure
+- 방마다 이름이 따로. httpOnly, SameSite=Lax, 배포 환경에서만 Secure
+- 경로는 `/api`. 예전에는 `/api/rooms/:code`였다. 예전 쿠키도 그대로 쓰이고, 방에 들어갈 때 새 경로로 다시 심으면서 예전 것을 지운다
 - 유효기간은 1년. `GET /api/rooms/:code`로 들어올 때마다 다시 1년으로 늘린다
 - 토큰은 입장 응답과 `me/recovery` 응답에만 있다. `me/recovery`는 내 쿠키에 있는 값을 그대로 돌려줄 뿐 저장하지 않는다. 다른 응답과 로그에는 토큰도 해시도 남기지 않는다
 
@@ -178,9 +209,9 @@ IP마다 센다. 넘으면 `TOO_MANY_REQUESTS`
 - 배경은 비율을 유지한다. 폰 화면이 배경보다 짧으면 하늘을 잘라서 스크롤 없이 보여준다. 너무 짧으면 스크롤한다
 
 ### 다시 불러오기
-- 화면이 보일 때 30초마다, 다른 앱에 갔다 돌아왔을 때 방 정보를 다시 받는다. 끊겼으면 5초마다 다시 해본다
+- 화면이 보일 때 30초마다, 다른 앱에 갔다 돌아왔을 때 방 정보를 다시 받는다. 켜둔 채 한국 자정이 지나면 10초 안에서 무작위로 다시 받는다. 끊겼으면 5초마다 다시 해본다
 - 끊긴 동안 "오늘 했어요"는 보내지 않고, 나중에 몰래 보내지도 않는다
-- 다 같이 한 날의 축하를 봤는지는 이 기기에만 저장한다 (localStorage, 방마다)
+- 다 같이 한 날의 축하를 봤는지는 이 기기에만 저장한다 (localStorage, 방마다). 인증을 취소하면 지운다
 
 ### PC 화면
 - 가로가 세로의 1.2배 이상이고 높이가 500px 이상이면 PC용으로 보여준다. 아니면 폰 화면을 가운데에 둔다. 높이 조건은 가로로 눕힌 폰을 빼려고 둔다

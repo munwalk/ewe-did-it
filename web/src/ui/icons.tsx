@@ -4,6 +4,13 @@ export const MenuIcon = () => (
   </svg>
 );
 
+/** 줄 끝의 > */
+export const NextIcon = () => (
+  <svg className="next-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+
 export const GearIcon = () => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />

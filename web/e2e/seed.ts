@@ -118,3 +118,40 @@ export async function addHistory(
     await db.end();
   }
 }
+
+/** 양 하나를 DB에서 바로 고친다. 시간을 되돌릴 때 쓴다 */
+export async function changeSheep(code: string, nickname: string, set: string) {
+  const db = new Client({ connectionString: TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `UPDATE sheep SET ${set} WHERE nickname = $2
+       AND room_id = (SELECT id FROM rooms WHERE code = $1)`,
+      [code, nickname],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
+/** 누군가 방금 이 양을 먼저 씻겼다 */
+export async function washFirst(code: string, dirty: string, washer: string) {
+  const db = new Client({ connectionString: TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO washes (sheep_id, washer_id, washed_on)
+       SELECT a.id, b.id, (now() AT TIME ZONE 'Asia/Seoul')::date
+       FROM sheep a JOIN sheep b USING (room_id) JOIN rooms ON rooms.id = room_id
+       WHERE code = $1 AND a.nickname = $2 AND b.nickname = $3`,
+      [code, dirty, washer],
+    );
+  } finally {
+    await db.end();
+  }
+  await changeSheep(
+    code,
+    dirty,
+    "clean_on = (now() AT TIME ZONE 'Asia/Seoul')::date - 2",
+  );
+}

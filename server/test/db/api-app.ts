@@ -56,8 +56,9 @@ export const post = (path: string, body: object = {}, cookie = '') =>
 export const patch = (path: string, body: object, cookie = '') =>
   http().patch(`/api${path}`).set('Cookie', cookie).send(body);
 
+/** 새로 심은 쿠키. 예전 경로의 쿠키를 지우는 것이 앞에 있다 */
 export const setCookie = (res: request.Response) =>
-  (res.headers['set-cookie'] as unknown as string[] | undefined)?.[0];
+  (res.headers['set-cookie'] as unknown as string[] | undefined)?.at(-1);
 
 export async function createRoom(name = '우리 방') {
   const res = await post('/rooms', { name }).expect(201);
@@ -78,6 +79,9 @@ export async function join(code: string, nickname: string) {
 
 export const put = (path: string, body: object, cookie = '') =>
   http().put(`/api${path}`).set('Cookie', cookie).send(body);
+
+export const del = (path: string, cookie = '') =>
+  http().delete(`/api${path}`).set('Cookie', cookie);
 
 /** 빠진 날이 missedDays일이 되게 한다 */
 export async function neglect(id: string, missedDays: number) {

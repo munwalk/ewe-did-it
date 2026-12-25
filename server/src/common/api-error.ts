@@ -7,6 +7,10 @@ const API_ERRORS = {
   NOT_FOUND: [404, '길을 잃었어요'],
   ROOM_NOT_FOUND: [404, '없는 방이에요'],
   SHEEP_NOT_FOUND: [404, '이 방에 없는 양이에요'],
+  SHEEP_LEFT: [409, '이미 떠난 양이에요'],
+  RESTING: [409, '쉬고 있는 양이에요. 들판을 다시 열어 주세요'],
+  NOT_AWAY: [409, '최근에 온 친구라서 쉬게 할 수 없어요'],
+  CANNOT_UNDO: [409, '이제는 취소할 수 없어요'],
   ROOM_FULL: [409, '다섯 마리가 다 찼어요'],
   NICKNAME_TAKEN: [409, '이미 있는 이름이에요'],
   ALREADY_JOINED: [409, '이 방엔 이미 내 양이 있어요'],
@@ -27,7 +31,12 @@ const API_ERRORS = {
 export type ApiErrorCode = keyof typeof API_ERRORS;
 
 export class ApiException extends HttpException {
-  constructor(code: ApiErrorCode, message: string = API_ERRORS[code][1]) {
-    super({ code, message }, API_ERRORS[code][0]);
+  /** more는 화면이 더 자세히 알려줄 때 쓰는 것. code, message 옆에 붙는다 */
+  constructor(
+    code: ApiErrorCode,
+    message: string = API_ERRORS[code][1],
+    more: object = {},
+  ) {
+    super({ code, message, ...more }, API_ERRORS[code][0]);
   }
 }

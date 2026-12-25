@@ -145,6 +145,8 @@ async function back(sheep: Locator) {
 
 test('톡, 문지르기, 들기, 놓기', async ({ page }) => {
   const room = await seedRoom(3);
+  // '나 꾹 눌러봐' 안내가 말풍선을 덮지 않게 이미 들어본 것으로 한다
+  await page.addInitScript(() => localStorage.setItem('ewe:held', '1'));
   await enter(page, room);
   await page.goto(`/r/${room.code}`);
   const mine = page.getByRole('button', { name: /^내 양/ });
@@ -153,8 +155,11 @@ test('톡, 문지르기, 들기, 놓기', async ({ page }) => {
 
   const from = await back(mine);
   await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 30, from.y, { steps: 4 });
+  // 280ms 안에 움직여야 문지르기라서 기다리지 않고 이어서 보낸다
+  await Promise.all([
+    page.mouse.down(),
+    page.mouse.move(from.x + 30, from.y, { steps: 4 }),
+  ]);
   await expect(page.getByText('거기 좋아~')).toBeVisible();
   await expect(mine.locator('.sprite-pet').first()).toBeVisible();
   await page.mouse.up();

@@ -8,12 +8,16 @@ import { RecoveryLink, recoveryUrl } from './RecoveryLink';
 interface SettingsSheetProps {
   code: string;
   sheep: Sheep;
+  /** 쉬게 할 수 있는 친구 */
+  away: { sheepId: string; nickname: string; days: number }[];
   onSaved: (saved: { nickname: string; goal: string }) => void;
+  onRest: (sheepId: string) => void;
+  onLeave: () => void;
   onClose: () => void;
 }
 
 export function SettingsSheet(props: SettingsSheetProps) {
-  const { code, sheep, onSaved, onClose } = props;
+  const { code, sheep, away, onSaved, onRest, onLeave, onClose } = props;
   const [nickname, setNickname] = useState(sheep.nickname);
   const [goal, setGoal] = useState(sheep.goal);
   const [error, setError] = useState('');
@@ -81,10 +85,35 @@ export function SettingsSheet(props: SettingsSheetProps) {
           <br />
           다른 폰에서 열면 내 양이 따라와요
         </RecoveryLink>
+        {away.length > 0 && (
+          <ul className="away-friends">
+            {away.map(({ sheepId, nickname: friend, days }, i) => (
+              <li key={sheepId}>
+                <span>
+                  {i === 0 && <b>오래 안 온 친구</b>}
+                  {friend}, {days}일째 안 왔어요
+                </span>
+                <button
+                  type="button"
+                  className="small-button"
+                  aria-label={`${friend} 양 쉬게 하기`}
+                  onClick={() => onRest(sheepId)}
+                >
+                  쉬게 하기
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <button type="submit" className="button primary" disabled={saving}>
           저장
         </button>
       </form>
+      <div className="card-links">
+        <button type="button" className="text-button leave" onClick={onLeave}>
+          방에서 나가기
+        </button>
+      </div>
     </Sheet>
   );
 }

@@ -47,6 +47,9 @@ describe('방', () => {
 
     expect(res.body).toEqual({
       room: { code, name: '우리 방' },
+      today: '2027-01-03',
+      untilTomorrow: 12 * 60 * 60 * 1000,
+      resting: null,
       sheep: [
         {
           id: a.id,
@@ -88,6 +91,7 @@ describe('방', () => {
       medals: 0,
       newMedals: [],
       firstMedals: true,
+      awayFriends: [],
     });
     expect(
       res.body.sheep.map((s: { nickname: string; canWash: boolean }) => [
@@ -213,7 +217,7 @@ describe('쿠키', () => {
         'HttpOnly',
         'SameSite=Lax',
         `Max-Age=${YEAR}`,
-        `Path=/api/rooms/${code}`,
+        'Path=/api',
       ]),
     );
     expect(parts).not.toContain('Secure');
@@ -239,7 +243,7 @@ describe('쿠키', () => {
       expect(parts).toEqual(
         expect.arrayContaining([
           `Max-Age=${YEAR}`,
-          `Path=/api/rooms/${code}`,
+          'Path=/api',
           'HttpOnly',
           'SameSite=Lax',
         ]),
@@ -292,6 +296,8 @@ describe('인증과 씻겨주기', () => {
     expect((await wash().expect(409)).body).toEqual({
       code: 'ALREADY_WASHED',
       message: '이미 씻었어요. 이제 주인 차례예요',
+      washedBy: { id: me.id, nickname: '나' },
+      state: 'dirty',
     });
   });
 

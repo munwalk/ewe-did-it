@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ApiError } from '../api';
+import { rememberRoom } from '../home/recentRooms';
 import { Stage } from '../meadow/stage';
 import { Sheet } from '../ui/Sheet';
 import { useOnce } from '../ui/useOnce';
 import { JoinScreen } from './JoinScreen';
 import { LinkScreen } from './LinkScreen';
 import { MeadowScreen } from './MeadowScreen';
+import { NoSeatScreen, RenameScreen } from './RestingScreen';
 import { FullScreen, LostScreen, TroubleScreen } from './ProblemScreen';
 import { useRoom } from './useRoom';
 
@@ -108,6 +110,11 @@ export function RoomPage({ code }: { code: string }) {
     document.title = roomName ? `${roomName} | 우리 양떼` : '우리 양떼';
   }, [roomName]);
 
+  const joinedHere = data?.view.me != null;
+  useEffect(() => {
+    if (joinedHere) rememberRoom(code);
+  }, [code, joinedHere]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 5000);
@@ -196,11 +203,27 @@ export function RoomPage({ code }: { code: string }) {
     );
   }
 
+  if (view.resting) {
+    return (
+      <>
+        {view.resting.reason === 'ROOM_FULL' ? (
+          <NoSeatScreen onRetry={outdated} />
+        ) : (
+          <RenameScreen code={code} info={info} onDone={outdated} />
+        )}
+        {dialogs}
+      </>
+    );
+  }
+
   if (!view.me && !looking) {
     if (left <= 0) {
       return (
         <>
           <FullScreen />
+          <p className="notice notice-top" role="status">
+            {notice}
+          </p>
           {dialogs}
         </>
       );

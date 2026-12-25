@@ -231,7 +231,8 @@ h1 {
   white-space: nowrap;
 }
 
-.problem {
+.problem,
+.my-rooms {
   position: absolute;
   bottom: calc(12px + env(safe-area-inset-bottom));
   left: 50%;
@@ -247,6 +248,44 @@ h1 {
 .problem p {
   margin: 6px 0 18px;
   line-height: 1.55;
+}
+
+.my-rooms ul {
+  max-height: min(42dvh, 320px);
+  margin: 6px 0 12px;
+  overflow-y: auto;
+}
+
+.my-rooms .sheep-row {
+  min-height: 80px;
+  color: inherit;
+  font-size: 17px;
+  text-decoration: none;
+}
+
+.my-rooms .sheep-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 16px;
+}
+
+.my-rooms .row-text small {
+  font-size: 15px;
+}
+
+.my-rooms .button {
+  min-height: 54px;
+  font-size: 17px;
+}
+
+.next-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .home-title h1 {
@@ -476,6 +515,11 @@ h1 {
   pointer-events: none;
 }
 
+/* 앞줄 양의 말이 뒷줄 양의 글자에 묻히지 않게 한다 */
+.caption:has(.bubble) {
+  z-index: 151;
+}
+
 .tag {
   position: absolute;
   top: 5px;
@@ -674,8 +718,39 @@ h1 {
   pointer-events: auto;
 }
 
-.actions .button + .button {
+.actions .button + .checkin {
   margin-top: 12px;
+}
+
+.checkin {
+  position: relative;
+}
+
+/* 버튼 안에 있는 것처럼 보이지만 따로 눌린다 */
+.undo {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 84px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--brown);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 화면 낭독기만 읽는다 */
+.only-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .actions .notice:not(:empty) {
@@ -717,6 +792,12 @@ h1 {
   font-size: 15px;
   font-weight: 600;
   pointer-events: none;
+}
+
+/* 아래에 창이 있는 화면에서는 위쪽에 띄운다 */
+.notice-top:not(:empty) {
+  top: 40px;
+  bottom: auto;
 }
 
 /* ---------- 버튼 ---------- */
@@ -761,7 +842,8 @@ h1 {
   color: var(--brown);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -808,6 +890,8 @@ h1 {
 }
 
 .sheet {
+  /* 브라우저가 정한 최대 너비를 없앤다 */
+  max-width: none;
   max-height: calc(100dvh - 24px);
   margin: auto auto calc(12px + env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -925,6 +1009,31 @@ h1 {
   background: #fff;
   font-size: 16px;
   text-overflow: ellipsis;
+}
+
+.away-friends {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.away-friends li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.away-friends span {
+  flex: 1;
+}
+
+.away-friends b {
+  display: block;
+}
+
+.leave {
+  color: var(--red);
 }
 
 .menu {
@@ -1829,7 +1938,8 @@ form .recovery {
     width: 420px;
   }
 
-  .problem {
+  .problem,
+  .my-rooms {
     margin-left: -210px;
   }
 

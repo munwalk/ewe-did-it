@@ -3,7 +3,9 @@ import { BadgesService } from '../badges/badges.service.js';
 import { ApiException } from '../common/api-error.js';
 import { fromDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { DateString } from '../sheep/seoul-date.js';
+import { ACTIVE } from '../sheep/active.js';
+import { canRest, daysAway } from '../sheep/away-rule.js';
+import { type DateString, msUntilTomorrow } from '../sheep/seoul-date.js';
 import { getFur } from '../sheep/shear-rule.js';
 import { getSheepLook } from '../sheep/sheep-state.js';
 import { washFacts, washFactsSelect } from '../sheep/sheep.service.js';
@@ -16,6 +18,12 @@ export interface Room {
   id: string;
   code: string;
   name: string;
+}
+
+/** 주인이 왔는데 바로 돌아오지 못한 양 */
+interface StillResting {
+  sheepId: string;
+  reason: 'ROOM_FULL' | 'NICKNAME_TAKEN';
 }
 
 @Injectable()
@@ -44,16 +52,23 @@ export class RoomsService {
     return room;
   }
 
-  /** 들판 화면. viewer는 보는 사람의 양이고, 입장하지 않았으면 null이다. */
-  async view(room: Room, viewer: Member | null, today: DateString) {
+  /** 들판 화면. viewer는 들판에 있는 보는 사람의 양이고, 없으면 null이다. */
+  async view(
+    room: Room,
+    viewer: Member | null,
+    today: DateString,
+    now: Date,
+    resting?: StillResting,
+  ) {
     const flock = await this.prisma.sheep.findMany({
-      where: { roomId: room.id },
+      where: { roomId: room.id, ...ACTIVE },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
         roomId: true,
         nickname: true,
         goal: true,
+        lastSeenAt: true,
         ...washFactsSelect,
         shears: {
           orderBy: { shearedOn: 'desc' },
@@ -89,9 +104,22 @@ export class RoomsService {
       };
     });
 
+    const awayFriends = flock
+      .filter(
+        ({ id, lastSeenAt }) => id !== viewer?.id && canRest(lastSeenAt, today),
+      )
+      .map(({ id, lastSeenAt }) => ({
+        sheepId: id,
+        days: daysAway(lastSeenAt, today),
+      }));
+
     return {
       room: { code: room.code, name: room.name },
+      today,
+      /** 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다 */
+      untilTomorrow: msUntilTomorrow(now),
       sheep,
+      resting: resting ? await this.viewResting(resting) : null,
       me:
         viewer &&
         (await this.viewMe(
@@ -99,11 +127,24 @@ export class RoomsService {
           sheep.some(({ id, checkedInToday }) => {
             return id === viewer.id && checkedInToday;
           }),
+          awayFriends,
         )),
     };
   }
 
-  private async viewMe(sheepId: string, checkedInToday: boolean) {
+  private async viewResting({ sheepId, reason }: StillResting) {
+    const { nickname } = await this.prisma.sheep.findUniqueOrThrow({
+      where: { id: sheepId },
+      select: { nickname: true },
+    });
+    return { nickname, reason };
+  }
+
+  private async viewMe(
+    sheepId: string,
+    checkedInToday: boolean,
+    awayFriends: { sheepId: string; days: number }[],
+  ) {
     const [checkins, shears, unseenNews, medals] = await Promise.all([
       this.prisma.checkin.count({ where: { sheepId } }),
       this.prisma.shear.count({ where: { sheepId } }),
@@ -116,6 +157,8 @@ export class RoomsService {
       fur: getFur(checkins, shears),
       unseenNews,
       ...medals,
+      /** 방을 안 연 지 7일이 넘어서 쉬게 할 수 있는 친구 */
+      awayFriends,
     };
   }
 }

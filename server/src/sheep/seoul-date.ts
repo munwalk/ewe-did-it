@@ -9,6 +9,10 @@ export function todayInSeoul(now: Date): DateString {
   return formatDate(now.getTime() + SEOUL_OFFSET_MS);
 }
 
+/** 한국의 다음 자정까지 남은 시간(ms) */
+export const msUntilTomorrow = (now: Date): number =>
+  DAY_MS - ((now.getTime() + SEOUL_OFFSET_MS) % DAY_MS);
+
 export function addDays(date: DateString, days: number): DateString {
   return formatDate(parseDate(date) + days * DAY_MS);
 }

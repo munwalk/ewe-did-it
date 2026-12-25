@@ -14,9 +14,29 @@ export interface Sheep {
 
 export interface RoomView {
   room: { code: string; name: string };
+  /** 서울의 오늘 날짜. 폰 시계가 아니라 서버가 정한다 */
+  today: string;
+  /** 서버가 답할 때 자정까지 남은 시간(ms) */
+  untilTomorrow: number;
   /** 입장한 순서 */
   sheep: Sheep[];
   me: Me | null;
+  /** 쉬던 내 양이 아직 못 돌아왔을 때 */
+  resting: {
+    nickname: string;
+    reason: 'ROOM_FULL' | 'NICKNAME_TAKEN';
+  } | null;
+}
+
+/** 이 기기에 내 양이 있는 방 */
+export interface MyRoom {
+  code: string;
+  name: string;
+  nickname: string;
+  state: SheepState;
+  wearing: Item[];
+  checkedInToday: boolean;
+  missedDays: number;
 }
 
 export interface Me {
@@ -31,6 +51,8 @@ export interface Me {
   newMedals: Medal[];
   /** 축하를 한 번도 안 봤다. 새 메달이 여러 개면 한 번에 알린다 */
   firstMedals: boolean;
+  /** 방을 안 연 지 7일이 넘어서 쉬게 할 수 있는 친구 */
+  awayFriends: { sheepId: string; days: number }[];
 }
 
 export type BadgeKey =
@@ -88,13 +110,22 @@ export interface Closet {
   items: ClosetItem[];
 }
 
+/** 친구가 먼저 씻겼을 때 */
+export interface LateWash {
+  washedBy: { id: string; nickname: string };
+  state: SheepState;
+}
+
 /** message는 서버가 준 한국어 문구라서 화면에 그대로 띄운다. */
 export class ApiError extends Error {
   readonly code: string;
+  /** 서버가 이유와 함께 준 것 */
+  readonly more: Partial<LateWash>;
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, more: Partial<LateWash> = {}) {
     super(message);
     this.code = code;
+    this.more = more;
   }
 }
 
@@ -119,8 +150,11 @@ async function request<T>(
     throw new ApiError('NETWORK', OFFLINE);
   }
   if (!response.ok) {
-    const error = data as { code?: string; message?: string };
-    throw new ApiError(error.code ?? 'NETWORK', error.message ?? OFFLINE);
+    const { code, message, ...more } = data as Partial<LateWash> & {
+      code?: string;
+      message?: string;
+    };
+    throw new ApiError(code ?? 'NETWORK', message ?? OFFLINE, more);
   }
   return data as T;
 }
@@ -130,6 +164,8 @@ const room = (code: string) => `/rooms/${encodeURIComponent(code)}`;
 export const api = {
   createRoom: (name: string) =>
     request<{ code: string; name: string }>('POST', '/rooms', { name }),
+
+  myRooms: () => request<{ rooms: MyRoom[] }>('GET', '/me/rooms'),
 
   getRoom: (code: string) => request<RoomView>('GET', room(code)),
 
@@ -146,6 +182,19 @@ export const api = {
     request<{ state: SheepState }>('POST', `${room(code)}/me/checkin`, {
       bath,
     }),
+
+  undoCheckin: (code: string) =>
+    request<{ state: SheepState }>('DELETE', `${room(code)}/me/checkin`),
+
+  /** 방에서 나간다. 되돌릴 수 없다 */
+  leave: (code: string) => request<void>('DELETE', `${room(code)}/me`),
+
+  /** 쉬던 양이 새 이름으로 돌아온다 */
+  comeBack: (code: string, nickname: string) =>
+    request<void>('POST', `${room(code)}/me/return`, { nickname }),
+
+  rest: (code: string, sheepId: string) =>
+    request<void>('POST', `${room(code)}/sheep/${sheepId}/rest`),
 
   wash: (code: string, sheepId: string) =>
     request<{ state: SheepState }>(

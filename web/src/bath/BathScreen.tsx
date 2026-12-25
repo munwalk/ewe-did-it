@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import type { SheepState } from '../api';
+import { who } from '../ui/korean';
 import { useDialog } from '../ui/useDialog';
 import { REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
@@ -29,10 +30,16 @@ export interface Bather {
   mine: boolean;
 }
 
+export interface Washed {
+  state: SheepState;
+  /** 문지르는 동안 먼저 씻겨준 친구의 이름 */
+  first?: string;
+}
+
 interface BathScreenProps {
   bather: Bather;
-  /** 다 문질렀을 때. 씻긴 뒤의 상태를 돌려준다. 실패하면 부모가 욕탕을 닫는다 */
-  onClean: () => Promise<SheepState | undefined>;
+  /** 다 문질렀을 때. 서버에 있는 상태를 돌려준다. 실패하면 부모가 욕탕을 닫는다 */
+  onClean: () => Promise<Washed | undefined>;
   onLeave: () => void;
 }
 
@@ -58,19 +65,19 @@ export function BathScreen({ bather, onClean, onLeave }: BathScreenProps) {
   const [cleaned, setCleaned] = useState<Cleaned>(unwashed);
   const [lean, setLean] = useState(0);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
-  const [result, setResult] = useState<SheepState>();
+  const [result, setResult] = useState<Washed>();
   const hand = useRef<{ x: number; y: number; far: number }>(undefined);
   const count = useRef(0);
 
-  const target = bather.mine
-    ? 'fluffy'
-    : (AFTER_WASH[bather.state] ?? 'fluffy');
+  const target =
+    result?.state ??
+    (bather.mine ? 'fluffy' : (AFTER_WASH[bather.state] ?? 'fluffy'));
   const finished = isDone(cleaned);
 
   const [finish] = useOnce(
     useCallback(async () => {
-      const state = await onClean();
-      if (state) setResult(state);
+      const washed = await onClean();
+      if (washed) setResult(washed);
       return 'done';
     }, [onClean]),
   );
@@ -129,16 +136,20 @@ export function BathScreen({ bather, onClean, onLeave }: BathScreenProps) {
   const percent = finished ? 100 : Math.round(cleanness(cleaned) * 100);
   const title = !result
     ? `${nickname} 양 씻겨주는 중`
-    : result === 'fluffy'
-      ? `${nickname} 양이 뽀송해졌어요`
-      : '한결 깨끗해졌어요';
+    : result.first
+      ? `방금 ${who(result.first)} 먼저 씻겨줬어요`
+      : result.state === 'fluffy'
+        ? `${nickname} 양이 뽀송해졌어요`
+        : '한결 깨끗해졌어요';
   let note = '조금만 더!';
   if (result) {
     note = mine
       ? '오늘은 끝!'
-      : result === 'fluffy'
-        ? `${nickname}에게 소식이 갔어요`
-        : '이제 주인이 와야 더 깨끗해져요';
+      : result.first
+        ? '한결 깨끗해졌어요'
+        : result.state === 'fluffy'
+          ? `${nickname}에게 소식이 갔어요`
+          : '이제 주인이 와야 더 깨끗해져요';
   } else if (percent < 5) note = '손으로 양을 문질러 주세요';
   else if (percent < 60) note = '아 시원해';
 

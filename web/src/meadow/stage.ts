@@ -198,12 +198,12 @@ export class Stage {
     else this.tap(id);
   }
 
-  /** 목욕하고 나왔다. 내 양이면 다 같이 폴짝 뛴다 */
-  comeOut(id: string) {
+  /** 목욕하고 나왔다. 내 양이면 다 같이 폴짝 뛴다. text가 없으면 평소에 하는 말을 한다 */
+  comeOut(id: string, text?: string) {
     this.after(250, () =>
       this.withSheep(id, ({ state }, mine) => {
         this.move(id, 'hop');
-        this.say(id, afterBath(state), 1700);
+        this.say(id, text ?? afterBath(state), 1700);
         if (mine) this.hopFriends();
       }),
     );
@@ -231,6 +231,21 @@ export class Stage {
     this.move(me, 'puff');
     this.say(me, '오늘은 끝!', 2000);
     this.hopFriends();
+  }
+
+  /** 방금 한 인증을 취소했다 */
+  takeBack() {
+    const me = this.input?.myId;
+    if (!me) return;
+    this.move(me, 'hop');
+    this.say(me, '앗, 아직이야?', 1600);
+  }
+
+  /** 친구 양이 쉬러 간다. 남은 양들은 모여서 새 자리에 선다 */
+  sendOff() {
+    this.flock.gather();
+    const me = this.input?.myId;
+    if (me) this.say(me, '푹 쉬고 와~', 2200);
   }
 
   /** 모두 오늘 할 일을 했다. 차례로 폴짝, 그리고 두 번 더 */

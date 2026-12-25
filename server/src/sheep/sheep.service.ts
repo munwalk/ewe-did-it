@@ -1,14 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { inTransaction, lockSheep, type Tx } from '../prisma/transaction.js';
+import {
+  inTransaction,
+  isUniqueError,
+  lockRoom,
+  lockSheep,
+  type Tx,
+} from '../prisma/transaction.js';
+import { ACTIVE, MAX_SHEEP_PER_ROOM } from './active.js';
 import type { DateString } from './seoul-date.js';
 import { getSheepState } from './sheep-state.js';
 import { createToken, hashToken } from './token.js';
+import { canUndo } from './undo-rule.js';
 import { checkWash, type WashRejection } from './wash-rule.js';
-
-const MAX_SHEEP_PER_ROOM = 5;
 
 export type JoinResult =
   | { ok: true; sheepId: string; token: string }
@@ -37,15 +43,15 @@ export class SheepService {
     roomId: string,
     { nickname, goal }: { nickname: string; goal: string },
     today: DateString,
+    now = new Date(),
   ): Promise<JoinResult> {
     const token = createToken();
     return this.transaction(async (tx) => {
-      const locked = await tx.$queryRaw<
-        unknown[]
-      >`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR NO KEY UPDATE`;
-      if (locked.length === 0) return { ok: false, reason: 'ROOM_NOT_FOUND' };
-
-      if ((await tx.sheep.count({ where: { roomId } })) >= MAX_SHEEP_PER_ROOM) {
+      if (!(await lockRoom(tx, roomId))) {
+        return { ok: false, reason: 'ROOM_NOT_FOUND' };
+      }
+      const count = await tx.sheep.count({ where: { roomId, ...ACTIVE } });
+      if (count >= MAX_SHEEP_PER_ROOM) {
         return { ok: false, reason: 'ROOM_FULL' };
       }
       const [sheep] = await tx.sheep.createManyAndReturn({
@@ -55,6 +61,7 @@ export class SheepService {
           goal,
           tokenHash: hashToken(token),
           cleanOn: toDbDate(today),
+          lastSeenAt: now,
         },
         select: { id: true },
         skipDuplicates: true,
@@ -72,6 +79,7 @@ export class SheepService {
     sheepId: string,
     today: DateString,
     bath = false,
+    now = new Date(),
   ): Promise<{ lastShearedOn: DateString | null }> {
     return this.transaction(async (tx) => {
       await lockSheep(tx, sheepId);
@@ -84,7 +92,13 @@ export class SheepService {
       });
       const isDirty = getSheepState(fromDbDate(cleanOn), today) !== 'fluffy';
       await tx.checkin.createMany({
-        data: { sheepId, doneOn: toDbDate(today), bathed: bath && isDirty },
+        data: {
+          sheepId,
+          doneOn: toDbDate(today),
+          bathed: bath && isDirty,
+          prevCleanOn: cleanOn,
+          createdAt: now,
+        },
         skipDuplicates: true,
       });
       await tx.sheep.update({
@@ -93,6 +107,53 @@ export class SheepService {
       });
       const shear = shears.at(0);
       return { lastShearedOn: shear ? fromDbDate(shear.shearedOn) : null };
+    });
+  }
+
+  /**
+   * 방금 한 인증을 없던 일로 한다. 취소할 수 없으면 null이다.
+   * 그사이 자정이 지났을 수 있어서 날짜가 아니라 마지막 기록을 본다.
+   */
+  async undoCheckin(
+    sheepId: string,
+    now: Date,
+  ): Promise<{
+    cleanOn: DateString;
+    lastShearedOn: DateString | null;
+  } | null> {
+    return this.transaction(async (tx) => {
+      await lockSheep(tx, sheepId);
+      const {
+        checkins: [checkin],
+        shears: [shear],
+      } = await tx.sheep.findUniqueOrThrow({
+        where: { id: sheepId },
+        select: {
+          checkins: { orderBy: { doneOn: 'desc' }, take: 1 },
+          shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
+        },
+      });
+      if (!checkin?.prevCleanOn) return null;
+      const cleanOn = fromDbDate(checkin.prevCleanOn);
+      const undoable = canUndo(
+        {
+          doneAt: checkin.createdAt,
+          bathed: checkin.bathed,
+          prevCleanOn: cleanOn,
+          lastShearedAt: shear?.createdAt ?? null,
+        },
+        now,
+      );
+      if (!undoable) return null;
+      await tx.checkin.delete({ where: { id: checkin.id } });
+      await tx.sheep.update({
+        where: { id: sheepId },
+        data: { cleanOn: checkin.prevCleanOn },
+      });
+      return {
+        cleanOn,
+        lastShearedOn: shear ? fromDbDate(shear.shearedOn) : null,
+      };
     });
   }
 
@@ -110,12 +171,7 @@ export class SheepService {
       return { ok: true, ...sheep };
     } catch (error) {
       // 이름은 방 안에서 겹칠 수 없다. (room_id, nickname) 유니크 제약이 막는다
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        return { ok: false, reason: 'NICKNAME_TAKEN' };
-      }
+      if (isUniqueError(error)) return { ok: false, reason: 'NICKNAME_TAKEN' };
       throw error;
     }
   }
@@ -127,9 +183,11 @@ export class SheepService {
     const washedOn = toDbDate(today);
     return this.transaction(async (tx) => {
       await lockSheep(tx, targetId);
-      const washer = await tx.sheep.findUnique({ where: { id: washerId } });
+      const washer = await tx.sheep.findUnique({
+        where: { id: washerId, ...ACTIVE },
+      });
       const target = await tx.sheep.findUnique({
-        where: { id: targetId },
+        where: { id: targetId, ...ACTIVE },
         select: { id: true, roomId: true, ...washFactsSelect },
       });
       if (!washer || !target) return { ok: false, reason: 'SHEEP_NOT_FOUND' };
@@ -154,6 +212,25 @@ export class SheepService {
       });
       return result;
     });
+  }
+
+  /** 친구가 먼저 씻겼을 때 누가 씻겼는지와 지금 clean_on */
+  async lastWash(sheepId: string) {
+    const sheep = await this.prisma.sheep.findUnique({
+      where: { id: sheepId },
+      select: {
+        cleanOn: true,
+        washes: {
+          orderBy: { washedOn: 'desc' },
+          take: 1,
+          select: { washer: { select: { id: true, nickname: true } } },
+        },
+      },
+    });
+    const wash = sheep?.washes.at(0);
+    return wash
+      ? { washedBy: wash.washer, cleanOn: fromDbDate(sheep!.cleanOn) }
+      : null;
   }
 
   private transaction<T>(run: (tx: Tx) => Promise<T>) {

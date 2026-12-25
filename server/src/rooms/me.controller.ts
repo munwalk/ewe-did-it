@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -8,8 +9,9 @@ import {
   Post,
   Put,
   Req,
+  Res,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { BadgesService } from '../badges/badges.service.js';
 import { ApiException, type ApiErrorCode } from '../common/api-error.js';
@@ -17,12 +19,15 @@ import { Clock } from '../common/clock.js';
 import { KnitsService } from '../knits/knits.service.js';
 import { getSheepLook } from '../sheep/sheep-state.js';
 import { SheepService } from '../sheep/sheep.service.js';
-import { readMemberCookie } from './member-cookie.js';
+import { PresenceService } from '../sheep/presence.service.js';
+import { clearMemberCookie, readMemberCookie } from './member-cookie.js';
 import { MemberService } from './member.service.js';
 import { NewsService } from './news.service.js';
 import {
   type CheckinInput,
   checkinSchema,
+  type ComeBackInput,
+  comeBackSchema,
   type GiftInput,
   giftSchema,
   type KnitInput,
@@ -53,6 +58,7 @@ export class MeController {
     private readonly rooms: RoomsService,
     private readonly members: MemberService,
     private readonly sheep: SheepService,
+    private readonly presence: PresenceService,
     private readonly news: NewsService,
     private readonly knits: KnitsService,
     private readonly badges: BadgesService,
@@ -69,6 +75,37 @@ export class MeController {
     const result = await this.sheep.updateProfile(me.id, input);
     if (!result.ok) throw new ApiException(result.reason);
     return { nickname: result.nickname, goal: result.goal };
+  }
+
+  /** 방에서 나간다. 쿠키와 되찾기 링크는 못 쓰게 된다 */
+  @Delete()
+  @HttpCode(204)
+  async leave(
+    @Param('code') code: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const me = await this.me(req, code);
+    await this.presence.leave(me.id, this.clock.now());
+    clearMemberCookie(res, code);
+  }
+
+  /** 쉬던 양이 돌아올 때 이름이 겹치면 이름만 새로 정한다 */
+  @Post('return')
+  @HttpCode(204)
+  async comeBack(
+    @Param('code') code: string,
+    @Body({ schema: comeBackSchema }) { nickname }: ComeBackInput,
+    @Req() req: Request,
+  ) {
+    const room = await this.rooms.find(code);
+    const me = await this.members.findByToken(
+      room.id,
+      readMemberCookie(req, code),
+    );
+    if (!me) throw new ApiException('NOT_JOINED');
+    const result = await this.presence.comeBack(me, this.clock.now(), nickname);
+    if (!result.ok) throw new ApiException(result.reason);
   }
 
   /** 설정에서 되찾기 링크를 만들 때. 내 쿠키에 있는 토큰을 그대로 돌려준다 */
@@ -88,8 +125,28 @@ export class MeController {
   ) {
     const me = await this.me(req, code);
     const today = this.clock.today();
-    const { lastShearedOn } = await this.sheep.checkin(me.id, today, bath);
+    const { lastShearedOn } = await this.sheep.checkin(
+      me.id,
+      today,
+      bath,
+      this.clock.now(),
+    );
     return { state: getSheepLook(today, lastShearedOn, today) };
+  }
+
+  /** 방금 누른 "오늘 했어요" 취소 */
+  @Delete('checkin')
+  async undoCheckin(@Param('code') code: string, @Req() req: Request) {
+    const me = await this.me(req, code);
+    const undone = await this.sheep.undoCheckin(me.id, this.clock.now());
+    if (!undone) throw new ApiException('CANNOT_UNDO');
+    return {
+      state: getSheepLook(
+        undone.cleanOn,
+        undone.lastShearedOn,
+        this.clock.today(),
+      ),
+    };
   }
 
   @Get('news')
@@ -113,7 +170,7 @@ export class MeController {
   @HttpCode(200)
   async shear(@Param('code') code: string, @Req() req: Request) {
     const me = await this.me(req, code);
-    return this.knits.shear(me.id, this.clock.today());
+    return this.knits.shear(me.id, this.clock.today(), this.clock.now());
   }
 
   @Get('closet')

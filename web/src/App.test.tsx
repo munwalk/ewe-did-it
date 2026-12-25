@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { Closet, RoomView, Sheep } from './api';
+import type { Closet, MyRoom, RoomView, Sheep } from './api';
 
 const CODE = 'AbCdEf123456';
 const TOKEN = 'k'.repeat(43);
@@ -28,6 +28,8 @@ const sheep = (n: number): Sheep => ({
 });
 
 let view: RoomView;
+/** 이 기기에 내 양이 있는 방 */
+let myRooms: MyRoom[];
 /** 움직임 줄이기 */
 let calm: boolean;
 let calls: { path: string; body: unknown }[];
@@ -40,6 +42,9 @@ const json = (body: unknown, status = 200) =>
 function room(count: number, me: number | null = null, checkedIn = false) {
   view = {
     room: { code: CODE, name: '새해 방' },
+    today: '2027-01-03',
+    untilTomorrow: 12 * 60 * 60 * 1000,
+    resting: null,
     sheep: Array.from({ length: count }, (_, i) => sheep(i)),
     me:
       me === null
@@ -52,6 +57,7 @@ function room(count: number, me: number | null = null, checkedIn = false) {
             medals: 0,
             newMedals: [],
             firstMedals: false,
+            awayFriends: [],
           },
   };
 }
@@ -71,6 +77,10 @@ const button = (name: string | RegExp) => screen.findByRole('button', { name });
 
 beforeEach(() => {
   room(2);
+  myRooms = [];
+  localStorage.clear();
+  // 처음 온 사람에게 하는 말이 다른 말을 덮지 않게 한다
+  localStorage.setItem('ewe:held', '1');
   calls = [];
   replies = {};
   // jsdom에는 dialog를 여는 기능이 없다
@@ -97,6 +107,7 @@ beforeEach(() => {
     if (path.startsWith('/sheep/')) return new Response(publicFile(path));
     const body = init.body ? JSON.parse(init.body as string) : undefined;
     calls.push({ path: `${init.method} ${path}`, body });
+    if (path === '/api/me/rooms') return json({ rooms: myRooms });
     const key = Object.keys(replies).find((end) =>
       `${init.method} ${path}`.endsWith(end),
     );
@@ -189,7 +200,9 @@ it('인증을 연달아 눌러도 요청은 한 번이고, 끝나면 버튼이 �
   // 버튼이 비활성화되기 전에 들어온 두 번째 클릭
   done.click();
   done.click();
-  expect((await button('오늘은 끝!')).hasAttribute('disabled')).toBe(true);
+  expect((await button('오늘은 끝!')).getAttribute('aria-disabled')).toBe(
+    'true',
+  );
   expect(posts('/me/checkin')).toHaveLength(1);
 });
 
@@ -726,3 +739,230 @@ it('다 같이 한 날은 하루에 한 번만 축하하고, 메달은 그다음
   expect(await screen.findByText('동메달을 받았어요!', {}, popup)).toBeTruthy();
   expect(screen.queryByText('다 했다!')).toBeNull();
 }, 12_000);
+
+const mine = (code: string, name: string): MyRoom => ({
+  code,
+  name,
+  nickname: '도요',
+  state: 'fluffy',
+  wearing: [],
+  checkedInToday: false,
+  missedDays: 0,
+});
+
+it('내 양이 있는 방이 있으면 첫 화면에 목록이 나온다. 하나뿐이어도 넘어가지 않는다', async () => {
+  myRooms = [mine(CODE, '새해 방')];
+  room(2, 0);
+  open('/');
+  const link = await screen.findByRole('link', { name: /새해 방/ });
+  expect(link.textContent).toContain('오늘 아직 안 했어요');
+  expect(window.location.pathname).toBe('/');
+  await userEvent.click(await button('새 방 만들기'));
+  await userEvent.click(await button('처음으로'));
+  await userEvent.click(await screen.findByRole('link', { name: /새해 방/ }));
+  expect(await button('오늘 했어요')).toBeTruthy();
+});
+
+it('방 목록은 이 기기에서 최근에 들어간 순서다', async () => {
+  room(2, 0);
+  open(`/r/${CODE}`);
+  await button('오늘 했어요');
+  cleanup();
+  myRooms = [mine('ZZZZZZ123456', '둘째 방'), mine(CODE, '새해 방')];
+  open('/');
+  const links = await screen.findAllByRole('link');
+  expect(links.map(({ textContent }) => textContent)).toEqual([
+    expect.stringContaining('새해 방'),
+    expect.stringContaining('둘째 방'),
+  ]);
+});
+
+it('방 목록을 못 받으면 원래 첫 화면이다', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  open('/');
+  expect(await button('양떼 방 만들기')).toBeTruthy();
+});
+
+async function openSettings() {
+  await userEvent.click(await button('메뉴'));
+  await userEvent.click(await button(/^설정/));
+}
+
+it('나가기는 한 번 더 묻고, 나가면 첫 화면으로 간다', async () => {
+  room(2, 0);
+  const leave = `DELETE /api/rooms/${CODE}/me`;
+  replies[leave] = () => new Response(null, { status: 204 });
+  open(`/r/${CODE}`);
+  await openSettings();
+  await userEvent.click(await button('방에서 나가기'));
+  await userEvent.click(await button('그냥 있기'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(posts(leave)).toHaveLength(0);
+
+  await openSettings();
+  await userEvent.click(await button('방에서 나가기'));
+  await userEvent.click(await button('나가기'));
+  expect(await button('양떼 방 만들기')).toBeTruthy();
+  expect(posts(leave)).toHaveLength(1);
+});
+
+it('오래 안 온 친구가 있을 때만 설정에서 쉬게 할 수 있다', async () => {
+  room(3, 0);
+  replies['/rest'] = () => {
+    view.sheep = view.sheep.filter(({ id }) => id !== 'sheep-1');
+    view.me!.awayFriends = [];
+    return new Response(null, { status: 204 });
+  };
+  open(`/r/${CODE}`);
+  await openSettings();
+  expect(screen.queryByText(/오래 안 온 친구/)).toBeNull();
+  await userEvent.click(await button('닫기'));
+
+  view.me!.awayFriends = [{ sheepId: 'sheep-1', days: 8 }];
+  comeBack();
+  await openSettings();
+  expect(await screen.findByText(/양1, 8일째 안 왔어요/)).toBeTruthy();
+  await userEvent.click(await button('양1 양 쉬게 하기'));
+  await userEvent.click(await button('기다리기'));
+  await userEvent.click(await button('양1 양 쉬게 하기'));
+  expect(posts('/rest')).toHaveLength(0);
+  await userEvent.click(await button('쉬게 하기'));
+  expect(await screen.findByText('푹 쉬고 와~')).toBeTruthy();
+  expect(posts('/sheep/sheep-1/rest')).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /^양1/ })).toBeNull();
+});
+
+it('쉬다가 왔는데 자리가 없으면 기다리고, 자리가 나면 들판이 열린다', async () => {
+  room(5);
+  view.resting = { nickname: '현우', reason: 'ROOM_FULL' };
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('지금은 자리가 없어요')).toBeTruthy();
+  room(5, 0);
+  comeBack();
+  expect(await button('오늘 했어요')).toBeTruthy();
+});
+
+it('쉬는 동안 같은 이름이 생겼으면 이름만 새로 정한다', async () => {
+  room(3);
+  view.resting = { nickname: '현우', reason: 'NICKNAME_TAKEN' };
+  replies['/me/return'] = () =>
+    json({ code: 'NICKNAME_TAKEN', message: '이미 있는 이름이에요' }, 409);
+  open(`/r/${CODE}`);
+  await userEvent.type(await screen.findByLabelText('이름'), '현우2');
+  await userEvent.click(await button('들판으로 돌아가기'));
+  expect(await screen.findByText('이미 있는 이름이에요')).toBeTruthy();
+  replies['/me/return'] = () => {
+    room(3, 0);
+    return new Response(null, { status: 204 });
+  };
+  await userEvent.click(await button('들판으로 돌아가기'));
+  expect(await button('오늘 했어요')).toBeTruthy();
+  expect(posts('/me/return').at(-1)!.body).toEqual({ nickname: '현우2' });
+});
+
+/** 더러운 내 양이 인증하고 취소할 수 있게 한다 */
+function dirtyMe() {
+  room(3, 0);
+  view.sheep[0].state = 'dirty';
+  for (const one of view.sheep.slice(1)) one.checkedInToday = true;
+  replies['POST /api/rooms/' + CODE + '/me/checkin'] = () => {
+    Object.assign(view.sheep[0], { state: 'fluffy', checkedInToday: true });
+    view.me!.checkedInToday = true;
+    view.me!.newMedals = [{ key: 'checkin', tier: 1, step: 10 }];
+    return json({ state: 'fluffy' });
+  };
+  replies['DELETE /api/rooms/' + CODE + '/me/checkin'] = () => {
+    Object.assign(view.sheep[0], { state: 'dirty', checkedInToday: false });
+    view.me!.checkedInToday = false;
+    view.me!.newMedals = [];
+    return json({ state: 'dirty' });
+  };
+}
+
+it('누른 뒤 키보드로 취소하면 원래대로 돌아가고, 다시 하면 축하도 다시 한다', async () => {
+  const user = userEvent.setup();
+  dirtyMe();
+  open(`/r/${CODE}`);
+  const done = await button('오늘 했어요');
+  done.focus();
+  await user.keyboard('{Enter}');
+  await button('오늘 했어요 취소');
+  // 다 같이 한 축하는 취소를 기다리지 않는다
+  expect(await screen.findByText('다 했다!', {}, popup)).toBeTruthy();
+  await user.tab();
+  expect(document.activeElement?.textContent).toBe('취소');
+  await user.keyboard('{Enter}');
+  expect(await screen.findByText('앗, 아직이야?')).toBeTruthy();
+  expect(await button(/^내 양 양0.*꼬질/)).toBeTruthy();
+  expect(document.activeElement).toBe(await button('오늘 했어요'));
+  expect(localStorage.getItem(`ewe:party:${CODE}`)).toBeNull();
+
+  await user.keyboard('{Enter}');
+  expect(await screen.findByText('다 했다!', {}, popup)).toBeTruthy();
+}, 12_000);
+
+it('취소는 5초 뒤에 사라지고, 메달은 그다음에 나온다', async () => {
+  dirtyMe();
+  open(`/r/${CODE}`);
+  await userEvent.click(await button('오늘 했어요'));
+  await button('오늘 했어요 취소');
+  await new Promise((resolve) => setTimeout(resolve, 4500));
+  expect(screen.getByRole('button', { name: '오늘 했어요 취소' })).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    await screen.findByText('동메달을 받았어요!', {}, { timeout: 5000 }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '오늘 했어요 취소' })).toBeNull();
+}, 15_000);
+
+it('욕탕에서 했으면 취소가 없다', async () => {
+  dirtyMe();
+  open(`/r/${CODE}`);
+  await press(/^내 양/);
+  await userEvent.click(await button('했어!'));
+  await scrubClean();
+  await userEvent.click(await button('들판으로 돌아가기'));
+  await button('오늘은 끝!');
+  expect(screen.queryByRole('button', { name: /취소/ })).toBeNull();
+});
+
+it('켜둔 채 자정이 지나면 다시 받는다. 적던 이름은 그대로다', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  room(2, 0, true);
+  view.untilTomorrow = 900;
+  open(`/r/${CODE}`);
+  await openSettings();
+  const name = screen.getByLabelText(/이름/);
+  await userEvent.clear(name);
+  await userEvent.type(name, '새이름');
+  expect(await button('오늘은 끝!')).toBeTruthy();
+  room(2, 0);
+  view.today = '2027-01-04';
+  expect(await button('오늘 했어요')).toBeTruthy();
+  expect((name as HTMLInputElement).value).toBe('새이름');
+  vi.restoreAllMocks();
+});
+
+it('친구가 먼저 씻겼으면 누군지 알려주고 서버에 있는 상태로 보여준다', async () => {
+  room(3, 0);
+  Object.assign(view.sheep[1], { state: 'sulky', canWash: true });
+  replies['/wash'] = () => {
+    Object.assign(view.sheep[1], { state: 'dirty', canWash: false });
+    return json(
+      {
+        code: 'ALREADY_WASHED',
+        message: '이미 씻었어요',
+        washedBy: { id: 'sheep-2', nickname: '지은' },
+        state: 'dirty',
+      },
+      409,
+    );
+  };
+  open(`/r/${CODE}`);
+  await press(/^양1/);
+  await scrubClean();
+  expect(await screen.findByText('방금 지은이가 먼저 씻겨줬어요')).toBeTruthy();
+  expect(screen.getByText('한결 깨끗해졌어요')).toBeTruthy();
+  await userEvent.click(await button('들판으로 돌아가기'));
+  expect(await screen.findByText('지은이가 씻겨줬어!')).toBeTruthy();
+});

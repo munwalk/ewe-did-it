@@ -13,6 +13,8 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { ApiException } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { PresenceService } from '../sheep/presence.service.js';
+import { todayInSeoul } from '../sheep/seoul-date.js';
 import { getSheepState } from '../sheep/sheep-state.js';
 import { SheepService } from '../sheep/sheep.service.js';
 import { readMemberCookie, writeMemberCookie } from './member-cookie.js';
@@ -36,6 +38,7 @@ export class RoomsController {
     private readonly rooms: RoomsService,
     private readonly members: MemberService,
     private readonly sheep: SheepService,
+    private readonly presence: PresenceService,
     private readonly clock: Clock,
   ) {}
 
@@ -57,7 +60,21 @@ export class RoomsController {
     const viewer = await this.members.findByToken(room.id, token);
     // 들어올 때마다 유효기간을 다시 1년으로 늘린다
     if (viewer && token) writeMemberCookie(res, code, token);
-    return this.rooms.view(room, viewer, this.clock.today());
+    // 따로 읽으면 그 사이에 자정이 지날 수 있다
+    const now = this.clock.now();
+    const today = todayInSeoul(now);
+    if (viewer?.resting) {
+      // 쉬던 양은 주인이 오면 저절로 다시 들판에 선다
+      const back = await this.presence.comeBack(viewer, now);
+      if (!back.ok) {
+        const { reason } = back;
+        // 그새 다른 기기에서 방을 나갔으면 처음 온 사람과 같다
+        const resting =
+          reason === 'NOT_JOINED' ? undefined : { sheepId: viewer.id, reason };
+        return this.rooms.view(room, null, today, now, resting);
+      }
+    } else if (viewer) await this.presence.seen(viewer.id, today, now);
+    return this.rooms.view(room, viewer, today, now);
   }
 
   @Post(':code/sheep')
@@ -73,7 +90,12 @@ export class RoomsController {
     if (await this.members.findByToken(room.id, readMemberCookie(req, code))) {
       throw new ApiException('ALREADY_JOINED');
     }
-    const result = await this.sheep.join(room.id, input, this.clock.today());
+    const result = await this.sheep.join(
+      room.id,
+      input,
+      this.clock.today(),
+      this.clock.now(),
+    );
     if (!result.ok) throw new ApiException(result.reason);
     writeMemberCookie(res, code, result.token);
     // 토큰 원문은 되찾기 링크를 만들 수 있게 여기서 한 번만 준다
@@ -92,7 +114,13 @@ export class RoomsController {
   ) {
     const room = await this.rooms.find(code);
     const recovered = await this.members.findByToken(room.id, token);
-    if (!recovered) throw new ApiException('INVALID_TOKEN');
+    if (!recovered) {
+      throw new ApiException(
+        (await this.members.hasLeft(room.id, token))
+          ? 'SHEEP_LEFT'
+          : 'INVALID_TOKEN',
+      );
+    }
     const current = await this.members.findByToken(
       room.id,
       readMemberCookie(req, code),
@@ -119,11 +147,37 @@ export class RoomsController {
       today,
     );
     if (!result.ok) {
+      if (result.reason === 'ALREADY_WASHED') {
+        // 동시에 씻겼으면 누가 먼저 씻겼는지 알려준다
+        const last = await this.sheep.lastWash(targetId);
+        throw new ApiException('ALREADY_WASHED', undefined, {
+          washedBy: last?.washedBy,
+          state: last && getSheepState(last.cleanOn, today),
+        });
+      }
       // 다른 방에 있는 양인지는 알려주지 않는다
       throw new ApiException(
         result.reason === 'OTHER_ROOM' ? 'SHEEP_NOT_FOUND' : result.reason,
       );
     }
     return { state: getSheepState(result.cleanOn, today) };
+  }
+
+  /** 오래 안 온 친구의 양을 쉬게 한다. 주인이 오면 저절로 돌아온다 */
+  @Post(':code/sheep/:id/rest')
+  @HttpCode(204)
+  async rest(
+    @Param('code') code: string,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    const room = await this.rooms.find(code);
+    await this.members.require(room.id, readMemberCookie(req, code));
+    const result = await this.presence.rest(
+      { id: uuidOr('SHEEP_NOT_FOUND', id), roomId: room.id },
+      this.clock.today(),
+      this.clock.now(),
+    );
+    if (!result.ok) throw new ApiException(result.reason);
   }
 }

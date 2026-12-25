@@ -1,5 +1,18 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { api, type BadgeKey, type RoomView, type Sheep } from '../api';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  api,
+  type ApiError,
+  type BadgeKey,
+  type RoomView,
+  type Sheep,
+  type SheepState,
+} from '../api';
 import { BadgeSheet } from '../badges/BadgeSheet';
 import { MedalPopup } from '../badges/MedalPopup';
 import { useNewMedals } from '../badges/useNewMedals';
@@ -10,24 +23,36 @@ import { Meadow } from '../meadow/Meadow';
 import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
-import { counted } from '../ui/korean';
+import { counted, who } from '../ui/korean';
 import { isTrouble, reasonOf } from '../ui/reason';
 import { ShareButton } from '../ui/ShareButton';
 import { PC, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
 import { AskSheet } from './AskSheet';
+import { CheckinButton } from './CheckinButton';
 import { InviteSheet, seatsLeft } from './InviteSheet';
+import { LeaveSheet } from './LeaveSheet';
 import { type MenuItem, MenuSheet } from './MenuSheet';
 import { NewsSheet } from './NewsSheet';
+import { RestSheet } from './RestSheet';
 import { seatOrder } from './seatOrder';
 import { SettingsSheet } from './SettingsSheet';
 import { TopBar } from './TopBar';
 import { TubSheet } from './TubSheet';
 import { useParty } from './useParty';
 import type { Room, RoomData } from './useRoom';
+import { useUndo } from './useUndo';
 
 type OpenSheet =
-  'menu' | 'invite' | 'news' | 'settings' | 'ask' | 'tub' | 'badges';
+  | 'menu'
+  | 'invite'
+  | 'news'
+  | 'settings'
+  | 'ask'
+  | 'tub'
+  | 'badges'
+  | 'rest'
+  | 'leave';
 
 interface MeadowScreenProps {
   code: string;
@@ -64,7 +89,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   useEffect(() => setAway(covered), [setAway, covered]);
 
   const [badge, setBadge] = useState<BadgeKey>('checkin');
-  usePlays(code, stage, me !== null, load);
+  usePlays(code, stage, me !== null, view.today, load);
 
   /** 내 양이면 했는지 먼저 묻는다 */
   const putInTub = useCallback(
@@ -86,6 +111,26 @@ export function MeadowScreen(props: MeadowScreenProps) {
     });
   }, [stage, putInTub]);
 
+  const { undoable, start: startUndo, stop: stopUndo } = useUndo();
+  const [cheering, setCheering] = useState(false);
+  /** 축하를 시작한 횟수. 취소하면 올려서 하던 축하를 그만둔다 */
+  const cheers = useRef(0);
+
+  /** 다 모인 다음에 뽀송해지는 걸 보여준다 */
+  const celebrate = useCallback(
+    async (state: SheepState) => {
+      const mine = ++cheers.current;
+      setCheering(true);
+      await stage.gatherAround();
+      if (mine !== cheers.current) return;
+      change((now) => changeMine(now, { state }));
+      stage.cheer();
+      await load();
+      if (mine === cheers.current) setCheering(false);
+    },
+    [stage, change, load],
+  );
+
   const [checkin, checkingIn] = useOnce(
     useCallback(async () => {
       onNotice('');
@@ -98,22 +143,23 @@ export function MeadowScreen(props: MeadowScreenProps) {
       try {
         const { state } = await api.checkin(code);
         change((now) => changeMine(now, { checkedInToday: true }));
-        // 다 모인 다음에 뽀송해지는 걸 보여준다
-        await stage.gatherAround();
-        change((now) => changeMine(now, { state }));
-        stage.cheer();
+        startUndo();
+        // 기다리지 않아야 축하하는 동안에도 취소하고 다시 누를 수 있다
+        void celebrate(state);
+        return;
       } catch (cause) {
         if (isTrouble(cause)) stage.notYet();
         else onNotice(reasonOf(cause));
       }
       await load();
-    }, [code, offline, load, change, stage, onNotice]),
+    }, [code, offline, load, change, stage, onNotice, startUndo, celebrate]),
   );
 
   /** 했다고 하면 그때 인증한다. 욕탕에서 그만둬도 인증은 된 것이다 */
   const [checkinInBath, asking] = useOnce(
     useCallback(async () => {
       if (!mySheep) return;
+      stopUndo();
       try {
         const { state } = await api.checkin(code, true);
         setBather({ ...mySheep, mine: true });
@@ -123,30 +169,43 @@ export function MeadowScreen(props: MeadowScreenProps) {
         void load();
       }
       setSheet(undefined);
-    }, [code, mySheep, change, load, onNotice]),
+    }, [code, mySheep, change, load, onNotice, stopUndo]),
   );
 
+  /** 늦었을 때 먼저 씻겨준 친구의 이름 */
+  const washedFirst = useRef<string>(undefined);
   const cleanUp = useCallback(async () => {
     if (!bather) return;
-    if (bather.mine) return 'fluffy' as const;
+    washedFirst.current = undefined;
+    if (bather.mine) return { state: 'fluffy' as const };
     try {
       const { state } = await api.wash(code, bather.id);
       change((now) => changeSheep(now, bather.id, { state, canWash: false }));
-      return state;
+      return { state };
     } catch (cause) {
+      const { washedBy, state } = (cause as ApiError).more;
+      if (washedBy && state) {
+        change((now) => changeSheep(now, bather.id, { state, canWash: false }));
+        // 답을 못 받고 다시 보냈으면 먼저 씻긴 사람이 나다
+        if (washedBy.id === me?.sheepId) return { state };
+        washedFirst.current = washedBy.nickname;
+        return { state, first: washedBy.nickname };
+      }
       setBather(undefined);
       onNotice(reasonOf(cause));
       void load();
     }
-  }, [code, bather, change, load, onNotice]);
+  }, [code, bather, me, change, load, onNotice]);
 
   const leaveBath = () => {
     setBather(undefined);
     const washed = view.sheep.find(({ id }) => id === bather?.id);
     // 친구 양은 다 씻겼을 때만 상태가 바뀌어 있다
     if (bather && washed && washed.state !== bather.state) {
-      stage.comeOut(bather.id);
+      const first = washedFirst.current;
+      stage.comeOut(bather.id, first && `${who(first)} 씻겨줬어!`);
     }
+    washedFirst.current = undefined;
     void load();
   };
 
@@ -188,14 +247,64 @@ export function MeadowScreen(props: MeadowScreenProps) {
     if (offline) stage.loseTouch();
   }, [stage, offline]);
 
-  const idle = !covered && !sheet && !checkingIn;
+  const [restingId, setRestingId] = useState<string>();
+  const away = (me?.awayFriends ?? []).flatMap(({ sheepId, days }) => {
+    const friend = view.sheep.find(({ id }) => id === sheepId);
+    return friend ? [{ sheepId, days, nickname: friend.nickname }] : [];
+  });
+  const restFriend = away.find(({ sheepId }) => sheepId === restingId);
+  const [rest, sendingOff] = useOnce(
+    useCallback(
+      async (sheepId: string) => {
+        try {
+          await api.rest(code, sheepId);
+          stage.sendOff();
+          change((now) => ({
+            ...now,
+            sheep: now.sheep.filter(({ id }) => id !== sheepId),
+          }));
+        } catch (cause) {
+          onNotice(reasonOf(cause));
+        }
+        setSheet(undefined);
+        void load();
+      },
+      [code, stage, change, load, onNotice],
+    ),
+  );
+
+  const idle = !covered && !sheet && !checkingIn && !cheering;
   const allDone =
     me !== null &&
     view.sheep.length > 1 &&
     view.sheep.every(({ checkedInToday }) => checkedInToday);
-  const party = useParty(code, stage, allDone, idle);
-  // 메달은 축하가 끝난 다음에 보여준다
-  const [medals, closeMedals] = useNewMedals(code, stage, me, idle && !party);
+  const { partying, again } = useParty(code, stage, view.today, allDone, idle);
+
+  const [undo, undoing] = useOnce(
+    useCallback(async () => {
+      stopUndo();
+      onNotice('');
+      try {
+        const { state } = await api.undoCheckin(code);
+        cheers.current++;
+        setCheering(false);
+        again();
+        change((now) => changeMine(now, { state, checkedInToday: false }));
+        stage.takeBack();
+      } catch (cause) {
+        onNotice(reasonOf(cause));
+      }
+      await load();
+    }, [code, stage, change, load, onNotice, stopUndo, again]),
+  );
+
+  // 메달은 취소할 수 있는 시간과 축하가 끝난 다음에 보여준다
+  const [medals, closeMedals] = useNewMedals(
+    code,
+    stage,
+    me,
+    idle && !partying && !undoable && !undoing,
+  );
 
   const things: ThingMenu = {};
   const menu: MenuItem[] = [];
@@ -276,15 +385,13 @@ export function MeadowScreen(props: MeadowScreenProps) {
           </ShareButton>
         )}
         {me ? (
-          <button
-            type="button"
-            className="button primary"
-            disabled={checkingIn || me.checkedInToday}
-            data-done={me.checkedInToday}
-            onClick={() => void checkin()}
-          >
-            {me.checkedInToday ? '오늘은 끝!' : '오늘 했어요'}
-          </button>
+          <CheckinButton
+            done={me.checkedInToday}
+            pending={checkingIn || undoing}
+            undoable={undoable && me.checkedInToday}
+            onCheckin={() => void checkin()}
+            onUndo={() => void undo()}
+          />
         ) : left > 0 ? (
           <button type="button" className="button primary" onClick={onJoin}>
             나도 양 넣기
@@ -316,10 +423,27 @@ export function MeadowScreen(props: MeadowScreenProps) {
         <SettingsSheet
           code={code}
           sheep={mySheep}
+          away={away}
           onSaved={saved}
+          onRest={(id) => {
+            setRestingId(id);
+            setSheet('rest');
+          }}
+          onLeave={() => setSheet('leave')}
           onClose={closeSheet}
         />
       )}
+      {sheet === 'rest' && restFriend && (
+        <RestSheet
+          nickname={restFriend.nickname}
+          days={restFriend.days}
+          pending={sendingOff}
+          onRest={() => void rest(restFriend.sheepId)}
+          onWait={() => setSheet('settings')}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet === 'leave' && <LeaveSheet code={code} onClose={closeSheet} />}
       {sheet === 'badges' && (
         <BadgeSheet code={code} start={badge} onClose={closeSheet} />
       )}

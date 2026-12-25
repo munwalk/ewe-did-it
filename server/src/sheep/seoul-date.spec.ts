@@ -1,4 +1,9 @@
-import { addDays, daysBetween, todayInSeoul } from './seoul-date.js';
+import {
+  addDays,
+  daysBetween,
+  msUntilTomorrow,
+  todayInSeoul,
+} from './seoul-date.js';
 
 describe('todayInSeoul', () => {
   it.each([
@@ -32,6 +37,16 @@ describe('daysBetween', () => {
     ['2026-12-26', '2026-12-25', -1],
   ])('%s부터 %s까지 %i일', (from, to, expected) => {
     expect(daysBetween(from, to)).toBe(expected);
+  });
+});
+
+describe('자정까지 남은 시간', () => {
+  it.each([
+    ['2027-01-03T14:59:59.000Z', 1000],
+    ['2027-01-03T15:00:00.000Z', 24 * 60 * 60 * 1000],
+    ['2027-01-03T03:00:00.000Z', 12 * 60 * 60 * 1000],
+  ])('%s에는 %ims 남았다', (now, ms) => {
+    expect(msUntilTomorrow(new Date(now))).toBe(ms);
   });
 });
 

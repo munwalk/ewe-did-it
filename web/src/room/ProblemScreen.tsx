@@ -28,7 +28,7 @@ const percent = (x: number, y: number) => ({
   top: `${y / 8.44}%`,
 });
 
-function ProblemScreen(props: ProblemScreenProps) {
+export function ProblemScreen(props: ProblemScreenProps) {
   const { sheep, say, title, text, children } = props;
   return (
     <main className="screen">
@@ -113,7 +113,9 @@ export const FullScreen = () => (
   </ProblemScreen>
 );
 
-const ALONE: PosedSheep[] = [{ state: 'dusty', left: 45, top: 250, size: 300 }];
+export const ALONE: PosedSheep[] = [
+  { state: 'dusty', left: 45, top: 250, size: 300 },
+];
 
 /** 없는 방 코드일 때 */
 export const LostScreen = () => (

@@ -46,6 +46,10 @@ export const updateMeSchema = joinSchema
   );
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 
+/** 쉬는 동안 같은 이름이 생겨서 이름만 새로 정할 때 */
+export const comeBackSchema = joinSchema.pick({ nickname: true });
+export type ComeBackInput = z.infer<typeof comeBackSchema>;
+
 export const recoverSchema = z.object(
   {
     token: z.string({ error }).max(200, { error }),

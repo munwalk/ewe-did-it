@@ -1,9 +1,12 @@
 import { type CSSProperties, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
-import type { SheepState } from '../api';
+import { api, type MyRoom, type SheepState } from '../api';
+import { loadSheepInfo, type SheepInfo } from '../sheep/info';
 import { SheepSprite } from '../sheep/SheepSprite';
 import type { Item, SpritePose } from '../sheep/sprites';
 import { MakeRoom } from './MakeRoom';
+import { MyRooms } from './MyRooms';
+import { sortRecent } from './recentRooms';
 
 interface HomeSheep {
   state: SheepState;
@@ -68,6 +71,53 @@ const STANDING: HomeSheep[] = [
   },
 ];
 
+/** 방 목록 창 위로 보이는 양. PC에서는 창 양옆에 있다 */
+const ABOVE_ROOMS: HomeSheep[] = [
+  {
+    ...STANDING[0],
+    place: {
+      ...STANDING[0].place,
+      '--left': '52.6%',
+      '--top': '31.8%',
+      '--width': '52.6%',
+    },
+  },
+  {
+    ...STANDING[1],
+    place: {
+      ...STANDING[1].place,
+      '--left': '-2.1%',
+      '--top': '31.8%',
+      '--width': '60.3%',
+    },
+  },
+];
+
+interface Mine {
+  rooms: MyRoom[];
+  info: SheepInfo;
+}
+
+/** 이 기기에 내 양이 있는 방. 아직 모르면 undefined, 없거나 못 받으면 null */
+function useMyRooms(): Mine | null | undefined {
+  const [mine, setMine] = useState<Mine | null>();
+  useEffect(() => {
+    let closed = false;
+    const show = (found: Mine | null) => {
+      if (!closed) setMine(found);
+    };
+    Promise.all([api.myRooms(), loadSheepInfo()]).then(
+      ([{ rooms }, info]) =>
+        show(rooms.length > 0 ? { rooms: sortRecent(rooms), info } : null),
+      () => show(null),
+    );
+    return () => {
+      closed = true;
+    };
+  }, []);
+  return mine;
+}
+
 export function HomePage() {
   // 꽉 찬 방에서 "새 방 만들기"를 누르면 바로 방 만들기로 온다
   const { state } = useLocation() as { state: { making?: boolean } | null };
@@ -76,6 +126,10 @@ export function HomePage() {
   useEffect(() => {
     document.title = '우리 양떼';
   }, []);
+
+  const mine = useMyRooms();
+  // 목록이 있는지 알기 전에는 지나가는 양만 보여준다
+  const standing = mine === undefined ? [] : mine ? ABOVE_ROOMS : STANDING;
 
   if (making) return <MakeRoom onBack={() => setMaking(false)} />;
 
@@ -90,7 +144,7 @@ export function HomePage() {
             <SheepSprite {...WALKER} />
           </div>
         </div>
-        {STANDING.map(({ state, wearing, place }, i) => (
+        {standing.map(({ state, wearing, place }, i) => (
           <div
             key={state}
             className="home-sheep"
@@ -104,18 +158,21 @@ export function HomePage() {
       </div>
       <header className="home-title">
         <h1>우리 양떼</h1>
-        <p>안 지키면 내 양만 꼬질꼬질해진다</p>
+        {mine === null && <p>안 지키면 내 양만 꼬질꼬질해진다</p>}
       </header>
-      <div className="actions home-actions">
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => setMaking(true)}
-        >
-          양떼 방 만들기
-        </button>
-        <p>가입 없이 링크만 보내면 끝</p>
-      </div>
+      {mine && <MyRooms {...mine} onMake={() => setMaking(true)} />}
+      {mine === null && (
+        <div className="actions home-actions">
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => setMaking(true)}
+          >
+            양떼 방 만들기
+          </button>
+          <p>가입 없이 링크만 보내면 끝</p>
+        </div>
+      )}
     </main>
   );
 }

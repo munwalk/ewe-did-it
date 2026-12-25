@@ -21,15 +21,21 @@ model Room {
 
 /// 양의 상태는 저장하지 않는다. 조회할 때 clean_on으로 계산한다
 model Sheep {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  roomId     String   @map("room_id") @db.Uuid
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roomId     String    @map("room_id") @db.Uuid
   nickname   String
   goal       String
-  tokenHash  String   @unique @map("token_hash")
-  cleanOn    DateTime @map("clean_on") @db.Date
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  tokenHash  String    @unique @map("token_hash")
+  cleanOn    DateTime  @map("clean_on") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// 배지마다 어디까지 축하를 봤는지. 한 번도 안 봤으면 null
-  medalsSeen Json?    @map("medals_seen")
+  medalsSeen Json?     @map("medals_seen")
+  /// 방에서 나간 시간. 지우지 않고 여기만 적는다
+  leftAt     DateTime? @map("left_at") @db.Timestamptz(3)
+  /// 오래 안 와서 쉬는 중이면 쉬기 시작한 시간. 주인이 오면 비운다
+  restingAt  DateTime? @map("resting_at") @db.Timestamptz(3)
+  /// 주인이 방을 연 시간. 하루 한 번만 고친다
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
 
   room        Room      @relation(fields: [roomId], references: [id])
   checkins    Checkin[]
@@ -40,17 +46,21 @@ model Sheep {
   knits       Knit[]    @relation("owner")
   plays       Play[]
 
-  @@unique([roomId, nickname])
+  /// 들판에 있는 양끼리만 이름이 겹치면 안 된다
+  @@unique([roomId, nickname], where: { leftAt: null, restingAt: null }, map: "sheep_active_nickname_key")
+  @@index([roomId])
   @@map("sheep")
 }
 
 model Checkin {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sheepId   String   @map("sheep_id") @db.Uuid
-  doneOn    DateTime @map("done_on") @db.Date
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sheepId     String    @map("sheep_id") @db.Uuid
+  doneOn      DateTime  @map("done_on") @db.Date
   /// 더러울 때 욕탕에서 인증했는지
-  bathed    Boolean  @default(false)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  bathed      Boolean   @default(false)
+  /// 누르기 전의 clean_on. 취소하면 이 값으로 되돌린다
+  prevCleanOn DateTime? @map("prev_clean_on") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   sheep Sheep @relation(fields: [sheepId], references: [id])
 
