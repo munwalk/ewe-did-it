@@ -1,0 +1,37 @@
+# 로컬 전용. 두 DB 모두 이 컴퓨터에서만 접속된다.
+# 포트가 겹치면 루트의 .env에 DB_PORT, DB_TEST_PORT를 적고 server/.env의 주소도 맞춘다.
+name: ewe-did-it
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ewe
+      POSTGRES_PASSWORD: ewe
+      POSTGRES_DB: ewe_dev
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck: &healthcheck
+      # 초기화용 임시 서버는 TCP를 받지 않는다. -h를 줘야 진짜로 뜬 뒤에 통과한다
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  # 테스트용. 데이터를 메모리에만 두어 끄면 사라진다
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ewe
+      POSTGRES_PASSWORD: ewe
+      POSTGRES_DB: ewe_test
+    ports:
+      - '127.0.0.1:${DB_TEST_PORT:-5433}:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck: *healthcheck
+
+volumes:
+  db-data:
