@@ -96,7 +96,7 @@ describe('씻겨주기', () => {
     expect(await cleanOnOf(targetId)).toBe(addDays(today, -1));
     expect(await service.wash({ washerId, targetId }, today)).toEqual({
       ok: false,
-      reason: 'ALREADY_WASHED_TODAY',
+      reason: 'ALREADY_WASHED',
     });
   });
 
@@ -151,7 +151,7 @@ describe('씻겨주기', () => {
       expect(results).toContainEqual({ ok: true, cleanOn: addDays(today, -4) });
       expect(results).toContainEqual({
         ok: false,
-        reason: 'ALREADY_WASHED_TODAY',
+        reason: 'ALREADY_WASHED',
       });
       expect(await cleanOnOf(targetId)).toBe(addDays(today, -4));
       expect(await prisma.wash.count({ where: { sheepId: targetId } })).toBe(1);

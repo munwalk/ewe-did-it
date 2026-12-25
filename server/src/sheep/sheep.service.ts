@@ -16,7 +16,7 @@ export type WashSheepResult =
   | { ok: true; cleanOn: DateString }
   | {
       ok: false;
-      reason: WashRejection | 'SHEEP_NOT_FOUND' | 'ALREADY_WASHED_TODAY';
+      reason: WashRejection | 'SHEEP_NOT_FOUND' | 'ALREADY_WASHED';
     };
 
 /**
@@ -100,7 +100,7 @@ export class SheepService {
           const washed = await tx.wash.findUnique({
             where: { sheepId_washedOn: { sheepId: targetId, washedOn } },
           });
-          if (washed) return { ok: false, reason: 'ALREADY_WASHED_TODAY' };
+          if (washed) return { ok: false, reason: 'ALREADY_WASHED' };
         }
         return result;
       }
@@ -110,7 +110,7 @@ export class SheepService {
         data: { sheepId: targetId, washerId, washedOn },
         skipDuplicates: true,
       });
-      if (count === 0) return { ok: false, reason: 'ALREADY_WASHED_TODAY' };
+      if (count === 0) return { ok: false, reason: 'ALREADY_WASHED' };
 
       await tx.sheep.update({
         where: { id: targetId },

@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { SheepModule } from './sheep/sheep.module.js';
+import { APP_FILTER } from '@nestjs/core';
+import { ErrorFilter } from './common/error.filter.js';
+import { RoomsModule } from './rooms/rooms.module.js';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), SheepModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), RoomsModule],
+  providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })
 export class AppModule {}

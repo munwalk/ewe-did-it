@@ -90,25 +90,48 @@
 선물하기와 입기는 아이템 행을 잠근 뒤 주인을 확인한다.
 
 ## API
+모든 주소 앞에 `/api`가 붙는다. 화면과 API는 같은 도메인에 올린다.
+
 | 요청 | 하는 일 |
 |---|---|
-| `POST /rooms` | 방 만들기 |
-| `GET /rooms/:code` | 방, 양 전체와 상태, 내 양 id |
-| `POST /rooms/:code/sheep` | 입장. 토큰을 한 번만 돌려준다 |
-| `POST /rooms/:code/me/checkin` | 오늘 했어요 |
-| `POST /rooms/:code/sheep/:id/wash` | 씻겨주기 |
-| `GET /rooms/:code/me/washes` | 아직 안 본 씻김 소식 |
-| `POST /rooms/:code/me/washes/seen` | 소식 읽음 처리 |
-| `POST /rooms/:code/recover` | 토큰으로 쿠키 되살리기 |
-| `POST /rooms/:code/me/shear` | 털 깎기 |
-| `GET /rooms/:code/me/closet` | 남은 양털, 내 아이템 |
-| `POST /rooms/:code/me/knits` | 뜨기 (kind, color) |
-| `POST /rooms/:code/me/knits/:id/gift` | 선물하기 (받을 양 id) |
-| `PUT /rooms/:code/me/knits/:id/worn` | 입기, 벗기 |
+| `POST /api/rooms` | 방 만들기 |
+| `GET /api/rooms/:code` | 방, 양 전체와 상태, 양마다 내가 오늘 씻길 수 있는지(`canWash`), 내 양 id와 오늘 인증했는지(`me`) |
+| `POST /api/rooms/:code/sheep` | 입장. 토큰을 한 번만 돌려준다. 이미 내 양이 있으면 `ALREADY_JOINED` |
+| `POST /api/rooms/:code/me/checkin` | 오늘 했어요 |
+| `POST /api/rooms/:code/sheep/:id/wash` | 씻겨주기 |
+| `GET /api/rooms/:code/me/washes` | 아직 안 본 씻김 소식 |
+| `POST /api/rooms/:code/me/washes/seen` | 소식 읽음 처리 (본 소식의 `ids`) |
+| `POST /api/rooms/:code/recover` | 토큰으로 쿠키 되살리기 (`token`, `replace`) |
+| `POST /api/rooms/:code/me/shear` | 털 깎기 |
+| `GET /api/rooms/:code/me/closet` | 남은 양털, 내 아이템 |
+| `POST /api/rooms/:code/me/knits` | 뜨기 (kind, color) |
+| `POST /api/rooms/:code/me/knits/:id/gift` | 선물하기 (받을 양 id) |
+| `PUT /api/rooms/:code/me/knits/:id/worn` | 입기, 벗기 |
 
-`GET /rooms/:code`에는 양마다 입고 있는 아이템(kind, color, 뜬 사람)도 넣는다.
+`GET /api/rooms/:code`에는 양마다 입고 있는 아이템(kind, color, 뜬 사람)도 넣는다.
 
-방 만들기, 입장, 되찾기에는 요청 횟수 제한을 건다.
+### 방 보기
+- 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
+- 상태는 서버에서 계산해서 준다
+
+### 쿠키
+- 방마다 따로. httpOnly, SameSite=Lax, 배포 환경에서만 Secure
+- 유효기간은 1년. `GET /api/rooms/:code`로 들어올 때마다 다시 1년으로 늘린다
+- 토큰은 입장 응답에서 한 번만 준다. 다른 응답과 로그에는 토큰도 해시도 남기지 않는다
+
+### 되찾기
+- 그 방에 이미 다른 양의 유효한 쿠키가 있으면 `HAS_OTHER_SHEEP`으로 거절한다. `replace: true`를 보내면 바꾼다
+- 같은 양이면 그냥 성공한다
+
+### 에러
+- `{ code, message }`로 준다. `message`는 화면에 그대로 띄울 한국어 문구다. 예: `ALREADY_WASHED` "오늘은 이미 씻었어요"
+- 글자 수는 앞뒤 공백을 지우고 센다. 이모지도 한 글자다
+
+### 요청 횟수 제한
+IP마다 센다. 넘으면 `TOO_MANY_REQUESTS`
+- 방 만들기: 1시간에 10번
+- 입장: 10분에 30번
+- 되찾기: 10분에 20번
 
 ## 화면
 1. **첫 화면** 서비스 이름, 한 줄 설명, 방 만들기
