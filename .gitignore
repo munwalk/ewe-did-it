@@ -8,3 +8,7 @@ coverage/
 .env.*
 !.env.example
 server/src/generated/
+
+# 화면 확인용 캡처
+web/screenshots/
+web/test-results/

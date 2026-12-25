@@ -1,0 +1,28 @@
+:root {
+  --button: #8c2f24;
+  --ink: #1b270b;
+  --sky: #c8e7ef;
+  --grass: #9dc45b;
+  --paper: #fffdf6;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--sky);
+  font-family: 'IBM Plex Sans KR', sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
