@@ -112,6 +112,7 @@ describe('방', () => {
           goal: '운동',
           state: 'dirty',
           canWash: false,
+          checkedInToday: false,
         },
       ],
       me: null,
@@ -139,7 +140,7 @@ describe('방', () => {
     expect(res.body.me).toEqual({
       sheepId: me.id,
       checkedInToday: false,
-      checkinsUntilShear: 7,
+      fur: 0,
     });
     expect(
       res.body.sheep.map((s: { nickname: string; canWash: boolean }) => [
@@ -368,13 +369,13 @@ describe('인증과 씻겨주기', () => {
   });
 });
 
-describe('털 깎기까지 남은 횟수', () => {
-  it('인증할 때마다 한 칸씩 줄고, 쉬어도 늘지 않는다', async () => {
+describe('털이 자란 칸', () => {
+  it('인증할 때마다 한 칸씩 자라고, 쉬어도 줄지 않는다', async () => {
     const code = await createRoom();
     const me = await join(code, '나');
     const left = async () => {
       const { body } = await get(`/rooms/${code}`, me.cookie).expect(200);
-      return body.me.checkinsUntilShear;
+      return body.me.fur;
     };
     const seen = [await left()];
     // 하루 걸러 인증한다
@@ -383,7 +384,7 @@ describe('털 깎기까지 남은 횟수', () => {
       await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
       seen.push(await left());
     }
-    expect(seen).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 });
 
@@ -398,7 +399,7 @@ describe('이름과 목표 바꾸기', () => {
     const before = await get(`/rooms/${code}`, me.cookie).expect(200);
     expect(before.body.me).toMatchObject({
       checkedInToday: true,
-      checkinsUntilShear: 5,
+      fur: 2,
     });
 
     const res = await patch(

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ApiException } from '../common/api-error.js';
-import { fromDbDate, toDbDate } from '../prisma/db-date.js';
+import { fromDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { DateString } from '../sheep/seoul-date.js';
-import { checkinsUntilShear } from '../sheep/shear-rule.js';
+import { getFur } from '../sheep/shear-rule.js';
 import { getSheepState } from '../sheep/sheep-state.js';
 import { washFacts, washFactsSelect } from '../sheep/sheep.service.js';
 import { checkWash } from '../sheep/wash-rule.js';
@@ -52,22 +52,28 @@ export class RoomsService {
       },
     });
 
+    const sheep = flock.map(({ id, roomId, nickname, goal, ...rest }) => {
+      const facts = washFacts(rest);
+      const canWash =
+        viewer !== null &&
+        checkWash({ washer: viewer, target: { id, roomId, ...facts }, today })
+          .ok;
+      const state = getSheepState(facts.cleanOn, today);
+      // 입장한 날도 clean_on이 오늘이라서 인증 기록으로 본다
+      const checkedInToday = facts.lastCheckinOn === today;
+      return { id, nickname, goal, state, canWash, checkedInToday };
+    });
+
     return {
       room: { code: room.code, name: room.name },
-      sheep: flock.map(({ id, roomId, nickname, goal, ...sheep }) => {
-        const facts = washFacts(sheep);
-        const canWash =
-          viewer !== null &&
-          checkWash({ washer: viewer, target: { id, roomId, ...facts }, today })
-            .ok;
-        const state = getSheepState(facts.cleanOn, today);
-        return { id, nickname, goal, state, canWash };
-      }),
+      sheep,
       me: viewer && {
         sheepId: viewer.id,
-        checkedInToday: await this.hasCheckedIn(viewer.id, today),
+        checkedInToday: sheep.some(
+          ({ id, checkedInToday }) => id === viewer.id && checkedInToday,
+        ),
         // 털 깎기는 아직 없어서 깎은 수가 0이다. 만들면 shears를 센다
-        checkinsUntilShear: checkinsUntilShear(
+        fur: getFur(
           await this.prisma.checkin.count({ where: { sheepId: viewer.id } }),
           0,
         ),
@@ -97,14 +103,5 @@ export class RoomsService {
       where: { id: { in: ids }, sheepId, seenAt: null },
       data: { seenAt: new Date() },
     });
-  }
-
-  /** 입장한 날도 clean_on이 오늘이라서 인증 기록으로 본다. */
-  private async hasCheckedIn(sheepId: string, today: DateString) {
-    const checkin = await this.prisma.checkin.findUnique({
-      where: { sheepId_doneOn: { sheepId, doneOn: toDbDate(today) } },
-      select: { id: true },
-    });
-    return checkin !== null;
   }
 }

@@ -13,3 +13,6 @@ server/src/generated/
 # 화면 확인용 캡처
 web/screenshots/
 web/test-results/
+
+# 눌러보는 시안. 14MB라서 컴퓨터에만 둔다
+docs/prototype/
