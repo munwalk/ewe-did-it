@@ -1114,6 +1114,400 @@ form .recovery {
   background: #24508c;
 }
 
+/* ---------- 뜨개방 ---------- */
+
+.hut {
+  --column: min(100vw, 480px);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  /* 그림보다 화면이 크면 벽과 바닥 색이 이어진다 */
+  background: linear-gradient(#83b1a5 30%, #d09c5f 30%);
+  color: var(--brown);
+}
+
+.hut-scene {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--column);
+  aspect-ratio: 390 / 844;
+  transform: translateX(-50%);
+  background: 0 0 / 100% 100% no-repeat;
+}
+
+.hut-scene[data-tab='knit'] {
+  background-image: url('/room/knit.webp');
+}
+
+.hut-scene[data-tab='wear'] {
+  background-image: url('/room/closet.webp');
+}
+
+/* 안의 위치는 모두 이 상자 대비 %다. 시안의 390x520 */
+.hut-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 390 / 520;
+}
+
+.chair {
+  position: absolute;
+  top: 14.8%;
+  left: -7.2%;
+  width: 114.1%;
+  aspect-ratio: 1;
+  transform-origin: 47% 74%;
+  animation: rock 3s ease-in-out infinite;
+}
+
+.chair[data-busy='true'] {
+  --rock: 1.65;
+  animation-duration: 0.9s;
+}
+
+.chair-sheep {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 400% 400%;
+  animation: knit 1.7s steps(4) infinite;
+}
+
+.chair[data-busy='true'] .chair-sheep {
+  animation-duration: 0.3s;
+}
+
+@keyframes rock {
+  0%,
+  100% {
+    transform: rotate(calc(-1.8deg * var(--rock, 1)));
+  }
+  50% {
+    transform: rotate(calc(2.2deg * var(--rock, 1)));
+  }
+}
+
+@keyframes knit {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 133.3333%;
+  }
+}
+
+.made {
+  position: absolute;
+  top: 21.2%;
+  left: 67.2%;
+  width: 30.3%;
+  animation: puff 0.5s ease-out;
+}
+
+.mirror {
+  position: absolute;
+  top: 20%;
+  left: 21.3%;
+  width: 33.8%;
+  height: 43.1%;
+  overflow: hidden;
+  border-radius: 50% 50% 0 0 / 29.5% 29.5% 0 0;
+}
+
+.mirror-sheep {
+  position: absolute;
+  top: 25.9%;
+  left: -26.5%;
+  width: 142.4%;
+  aspect-ratio: 1;
+  transform: scaleX(-1);
+}
+
+.mirror-shine {
+  position: absolute;
+  top: -9%;
+  left: 16.7%;
+  width: 12%;
+  height: 125%;
+  background: #fff;
+  opacity: 0.22;
+  transform: rotate(-32deg);
+}
+
+.turn-sheep {
+  position: absolute;
+  top: 28.8%;
+  left: 15.4%;
+  width: 84.6%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.turn-body {
+  position: absolute;
+  top: 13.3%;
+  left: 20%;
+  width: 87.9%;
+  aspect-ratio: 1;
+  transform-origin: 50% 80%;
+  animation: breathe 3.2s ease-in-out infinite;
+}
+
+.spin {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 600% 400%;
+}
+
+.spin[data-dropping='true'] {
+  animation: put-on 0.7s ease-out;
+}
+
+@keyframes put-on {
+  0% {
+    opacity: 0;
+    transform: translateY(-62%) rotate(-14deg);
+  }
+  35% {
+    opacity: 1;
+  }
+  62% {
+    transform: translateY(5%) rotate(3deg);
+  }
+  80% {
+    transform: translateY(-3%);
+  }
+}
+
+.hut-say {
+  position: absolute;
+  bottom: 79.8%;
+  left: 46.2%;
+  padding: 8px 15px;
+  border-radius: 18px;
+  background: #fff;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.hut-scene[data-tab='wear'] .hut-say {
+  bottom: 59.2%;
+  left: 69.7%;
+}
+
+.hut-title {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--paper);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hut-title h2 {
+  font-size: 18px;
+}
+
+.hut-leave {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  background: var(--paper);
+}
+
+.hut-panel {
+  position: absolute;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(100vw - 24px, 366px);
+  padding: 14px;
+  border-radius: 28px;
+  background: var(--paper);
+  transform: translateX(-50%);
+}
+
+.choice {
+  border: 0;
+  border-radius: 22px;
+  background: var(--sand);
+  color: inherit;
+  cursor: pointer;
+}
+
+.choice[aria-pressed='true'] {
+  background: var(--yellow);
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.tabs .choice {
+  flex: 1;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.fur {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.fur-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.fur-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e4dbc0;
+}
+
+.fur-dots i[data-on='true'] {
+  background: var(--yellow);
+}
+
+.things-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 옷이 많으면 판 안에서 넘긴다. 양의 발은 가리지 않는다 */
+.owned {
+  max-height: clamp(130px, 100dvh - 520px, 280px);
+  overflow-y: auto;
+}
+
+.thing-card {
+  padding: 4px 4px 10px;
+  border-radius: 18px;
+}
+
+.thing-card img {
+  display: block;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto;
+}
+
+.thing-card b {
+  font-size: 15px;
+}
+
+.thing-card small {
+  font-size: 14px;
+}
+
+.owned b,
+.owned small {
+  display: block;
+  line-height: 1.4;
+}
+
+.owned small {
+  font-size: 13px;
+}
+
+.colors {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.colors .choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.colors i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.colors i[data-color='navy'] {
+  background: #2f5c9e;
+}
+
+.colors i[data-color='mustard'] {
+  background: #e3a52b;
+}
+
+.colors i[data-color='green'] {
+  background: #3f8558;
+}
+
+.hut-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.hut-actions .button {
+  flex: 1 1 40%;
+  width: auto;
+  min-height: 56px;
+  padding: 8px 12px;
+  font-size: 17px;
+}
+
+.hut-empty {
+  margin: 18px 8px 16px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
 /* ---------- 짧은 폰 ---------- */
 
 /* 하늘을 자르면 뒷줄 양이 버튼에 닿는다. 버튼을 메뉴 옆으로 올린다 */
@@ -1147,6 +1541,46 @@ form .recovery {
 
   .bath-title h2 {
     font-size: 26px;
+  }
+
+  /* 판을 줄이고 방을 조금 올려서 양이 가려지지 않게 한다 */
+  .hut-scene {
+    top: -40px;
+  }
+
+  /* 제목 옆으로 비킨다 */
+  .hut-scene[data-tab='knit'] .hut-say {
+    bottom: 73%;
+    left: 66%;
+    z-index: 1;
+  }
+
+  .made {
+    top: 29%;
+  }
+
+  .hut-panel {
+    padding: 10px;
+  }
+
+  .fur,
+  .things-grid,
+  .colors,
+  .hut-actions {
+    margin-top: 8px;
+  }
+
+  .thing-card {
+    padding: 2px 4px 6px;
+  }
+
+  .thing-card img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .hut-actions .button {
+    min-height: 48px;
   }
 }
 
@@ -1209,6 +1643,57 @@ form .recovery {
   .actions {
     width: 400px;
     padding: 0 20px 28px;
+  }
+
+  /* 화면이 그림보다 넓으면 조금 키우고, 그래도 넓으면 양옆을 벽 색으로 둔다 */
+  .hut {
+    --wide: clamp(100dvh * 16 / 9, 100vw, 100dvh * 16 / 9 * 1.22);
+    background: linear-gradient(#83b1a5 38%, #d9d2c3 38% 54%, #d09c5f 54%);
+  }
+
+  .hut-scene {
+    top: calc((100dvh - var(--wide) * 9 / 16) * 0.3);
+    width: var(--wide);
+    aspect-ratio: 16 / 9;
+  }
+
+  .hut-scene[data-tab='knit'] {
+    background-image: url('/room/knit_wide.webp');
+  }
+
+  .hut-scene[data-tab='wear'] {
+    background-image: url('/room/closet_wide.webp');
+  }
+
+  .hut-scene[data-tab='knit'] .hut-say {
+    bottom: 79.8%;
+    left: 46.2%;
+  }
+
+  .made {
+    top: 21.2%;
+  }
+
+  .hut-stage {
+    top: -0.7%;
+    left: 14.3%;
+    width: 36.65%;
+  }
+
+  .hut-say {
+    font-size: 18px;
+  }
+
+  .hut-panel {
+    right: 60px;
+    bottom: 48px;
+    left: auto;
+    width: clamp(280px, 40vw, 420px);
+    transform: none;
+  }
+
+  .owned {
+    max-height: min(280px, 100dvh - 240px);
   }
 
   .call-button {

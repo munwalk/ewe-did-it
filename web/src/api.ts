@@ -36,6 +36,22 @@ export interface News {
   knit: (Item & { worn: boolean }) | null;
 }
 
+export interface ClosetItem extends Item {
+  id: string;
+  worn: boolean;
+  /** 떠준 친구. 내가 떴으면 null */
+  giftFrom: string | null;
+}
+
+export interface Closet {
+  /** 남은 양털 뭉치 */
+  wool: number;
+  /** 지금까지 깎은 수. 0이면 양털이 한 번도 없었다 */
+  shears: number;
+  fur: number;
+  items: ClosetItem[];
+}
+
 /** message는 서버가 준 한국어 문구라서 화면에 그대로 띄운다. */
 export class ApiError extends Error {
   readonly code: string;
@@ -119,8 +135,24 @@ export const api = {
     request<void>('POST', `${room(code)}/me/news/seen`, { ids }),
 
   setWorn: (code: string, knitId: string, worn: boolean) =>
-    request<unknown>('PUT', `${room(code)}/me/knits/${knitId}/worn`, {
+    request<Closet>('PUT', `${room(code)}/me/knits/${knitId}/worn`, {
       worn,
+    }),
+
+  closet: (code: string) => request<Closet>('GET', `${room(code)}/me/closet`),
+
+  shear: (code: string) => request<Closet>('POST', `${room(code)}/me/shear`),
+
+  knit: (code: string, item: Item) =>
+    request<{ id: string; closet: Closet }>(
+      'POST',
+      `${room(code)}/me/knits`,
+      item,
+    ),
+
+  gift: (code: string, knitId: string, sheepId: string) =>
+    request<Closet>('POST', `${room(code)}/me/knits/${knitId}/gift`, {
+      sheepId,
     }),
 
   recover: (code: string, token: string, replace: boolean) =>

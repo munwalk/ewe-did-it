@@ -237,3 +237,20 @@ it('키보드로 누르면 씻길 수 있는 양은 바로 욕조로 가고, 아
   expect(brought).toEqual(['a']);
   expect(said('me')).toBe('왔어?');
 });
+
+it('깨끗한 내 양은 집으로 데려간다', () => {
+  open([sheep('me', 'fluffy'), sheep('a', 'fluffy')]);
+  const brought: string[] = [];
+  stage.whenBrought((id, thing) => brought.push(`${id} ${thing}`));
+  stage.hand.down('me', back('me'));
+  vi.advanceTimersByTime(300);
+  expect(stage.hint()).toBe('집에 데려가면 옷을 입혀요');
+  stage.hand.move('me', { x: 50, y: 30 });
+  vi.advanceTimersByTime(1500);
+  expect(stage.hint()).toBe('놓으면 옷을 입혀요');
+  stage.hand.up('me');
+  expect(brought).toEqual(['me cottage']);
+  // 키보드로는 폴짝 뛴다. 옷장은 메뉴로 간다
+  stage.press('me');
+  expect(brought).toHaveLength(1);
+});

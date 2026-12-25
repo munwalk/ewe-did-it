@@ -1,10 +1,16 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { enter, seedRoom } from './seed';
+import { addHistory, enter, seedRoom } from './seed';
 import { test } from './test';
 
 const SHOTS = 'screenshots';
 
 test.use({ viewport: { width: 390, height: 844 } });
+
+async function openHut(page: Page) {
+  const menu = page.getByRole('button', { name: '메뉴' });
+  await menu.click();
+  await page.getByRole('button', { name: /^뜨개방/ }).click();
+}
 
 async function join(page: Page) {
   await page.getByLabel('이름').fill('선장');
@@ -119,7 +125,7 @@ test('톡, 문지르기, 들기, 놓기', async ({ page }) => {
 
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await expect(page.getByText('잔디에 내려놓으세요')).toBeVisible();
+  await expect(page.getByText('집에 데려가면 옷을 입혀요')).toBeVisible();
   await page.mouse.move(from.x - 60, from.y + 20, { steps: 8 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/held.png` });
@@ -198,5 +204,48 @@ for (const [name, width, height] of [
     await expect(
       page.getByRole('button', { name: /^서연2.*먼지/ }),
     ).toBeVisible();
+  });
+}
+
+for (const [name, width, height] of [
+  ['폰', 390, 844],
+  ['짧은 폰', 390, 664],
+  ['PC', 1440, 810],
+] as const) {
+  test(`털을 깎고, 떠서 입고, 선물한다 ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const room = await seedRoom(4);
+    await addHistory(room.code, { checkins: 15, shears: 1 });
+    await enter(page, room);
+    const heavy: string[] = [];
+    page.on('request', (request) => {
+      const url = request.url();
+      if (/\/(room|items\/(spin|chair|icon))\//.test(url)) heavy.push(url);
+    });
+    await page.goto(`/r/${room.code}`);
+    await page.getByRole('button', { name: /^내 양/ }).waitFor();
+    await page.waitForLoadState('networkidle');
+    // 뜨개방 그림은 크니까 들어갈 때 받는다
+    expect(heavy).toEqual([]);
+
+    await openHut(page);
+    await page.getByRole('button', { name: '털 깎기' }).click();
+    await expect(page.getByText('양털 2뭉치')).toBeVisible();
+    for (const done of ['내가 입기', '선물하기']) {
+      await page.getByRole('button', { name: '목도리 뜨기' }).click();
+      await page.getByRole('button', { name: done }).click({ timeout: 10_000 });
+      if (done === '선물하기') break;
+      await expect(page.getByText('어때, 잘 어울려?')).toBeVisible();
+      await page.getByRole('button', { name: '뜨기', exact: true }).click();
+    }
+    const say = (await page.locator('.hut-say').boundingBox())!;
+    const title = (await page.locator('.hut-title').boundingBox())!;
+    expect(
+      say.y >= title.y + title.height || say.x >= title.x + title.width,
+    ).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/gift-${width}x${height}.png` });
+    await page.getByRole('button', { name: '민수1', exact: true }).click();
+    await expect(page.getByText('민수1에게 겨자 목도리 선물!')).toBeVisible();
+    await expect(page.getByText('양털 0뭉치')).toBeVisible();
   });
 }

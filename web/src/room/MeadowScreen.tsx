@@ -1,9 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { api, type ApiError, type RoomView, type Sheep } from '../api';
+import { api, type RoomView, type Sheep } from '../api';
 import { BathScreen, type Bather } from '../bath/BathScreen';
+import { HutScreen, type HutTab } from '../hut/HutScreen';
 import { Meadow } from '../meadow/Meadow';
 import type { Stage } from '../meadow/stage';
 import { counted } from '../ui/korean';
+import { reasonOf } from '../ui/reason';
 import { useOnce } from '../ui/useOnce';
 import { AskSheet } from './AskSheet';
 import { InviteSheet, seatsLeft } from './InviteSheet';
@@ -28,13 +30,6 @@ interface MeadowScreenProps {
   children: ReactNode;
 }
 
-const NOT_NOW = '지금은 안 돼요. 다시 해볼까요?';
-/** 연결 문제면 다시 해보라고 하고, 규칙 때문이면 서버가 준 이유를 보여준다 */
-const reasonOf = (cause: unknown) => {
-  const { code, message } = cause as ApiError;
-  return code === 'NETWORK' || code === 'SERVER_ERROR' ? NOT_NOW : message;
-};
-
 export function MeadowScreen(props: MeadowScreenProps) {
   const { code, data, room, stage, left, onNotice, onJoin, children } = props;
   const { view, info } = data;
@@ -45,11 +40,18 @@ export function MeadowScreen(props: MeadowScreenProps) {
   const [bather, setBather] = useState<Bather>();
   const closeSheet = useCallback(() => setSheet(undefined), []);
 
-  const covered = bather !== undefined;
+  const [hut, setHut] = useState<HutTab>();
+
+  const covered = bather !== undefined || hut !== undefined;
   useEffect(() => setAway(covered), [setAway, covered]);
 
   useEffect(() => {
-    stage.whenBrought((id) => {
+    stage.whenBrought((id, thing) => {
+      if (thing === 'cottage') {
+        // 제자리로 돌아가는 걸 잠깐 보여준다
+        setTimeout(() => setHut('wear'), 300);
+        return;
+      }
       const sheep = view.sheep.find((one) => one.id === id);
       if (!sheep) return;
       if (id === me?.sheepId) setSheet('ask');
@@ -151,6 +153,15 @@ export function MeadowScreen(props: MeadowScreenProps) {
   const menu: MenuItem[] = [];
   if (me) {
     menu.push({
+      name: '뜨개방',
+      note: '옷을 떠서 입거나 선물해요',
+      image: '/objects/cottage.webp',
+      onOpen: () => {
+        setSheet(undefined);
+        setHut('knit');
+      },
+    });
+    menu.push({
       name: '소식',
       note:
         me.unseenNews > 0
@@ -247,6 +258,20 @@ export function MeadowScreen(props: MeadowScreenProps) {
       )}
       {bather && (
         <BathScreen bather={bather} onClean={cleanUp} onLeave={leaveBath} />
+      )}
+      {hut && mySheep && (
+        <HutScreen
+          code={code}
+          info={info}
+          sheep={mySheep}
+          friends={view.sheep.filter(({ id }) => id !== mySheep.id)}
+          startTab={hut}
+          onSheared={() => change((now) => changeMine(now, { state: 'shorn' }))}
+          onLeave={() => {
+            setHut(undefined);
+            void load();
+          }}
+        />
       )}
       {children}
     </main>

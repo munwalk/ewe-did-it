@@ -234,8 +234,12 @@ export class Stage {
     const { held } = this.hand;
     const sheep = this.input?.sheep.find(({ id }) => id === held?.id);
     if (!held || !sheep) return null;
-    if (this.thingFor(sheep.id) === 'tub') {
+    const thing = this.thingFor(sheep.id);
+    if (thing === 'tub') {
       return held.over ? '놓으면 씻겨요' : '욕조에 넣어보세요';
+    }
+    if (thing === 'cottage') {
+      return held.over ? '놓으면 옷을 입혀요' : '집에 데려가면 옷을 입혀요';
     }
     return !isDirty(sheep.state) && sheep.id !== this.input?.myId
       ? '흔들흔들'
@@ -245,8 +249,10 @@ export class Stage {
   /** 이 양을 데려갈 수 있는 곳 */
   thingFor(id: string): DropThing | null {
     const sheep = this.input?.sheep.find((one) => one.id === id);
-    if (!sheep || !isDirty(sheep.state)) return null;
-    return id === this.input?.myId || sheep.canWash ? 'tub' : null;
+    if (!sheep) return null;
+    const mine = id === this.input?.myId;
+    if (!isDirty(sheep.state)) return mine ? 'cottage' : null;
+    return mine || sheep.canWash ? 'tub' : null;
   }
 
   private lifted(id: string) {

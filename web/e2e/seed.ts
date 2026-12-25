@@ -85,3 +85,29 @@ export async function addSheep(code: string) {
     await db.end();
   }
 }
+
+/** 첫 번째 양이 어제까지 인증하고 털을 깎은 것으로 한다 */
+export async function addHistory(
+  code: string,
+  { checkins, shears }: { checkins: number; shears: number },
+) {
+  const db = new Client({ connectionString: TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    for (const [table, column, count] of [
+      ['checkins', 'done_on', checkins],
+      ['shears', 'sheared_on', shears],
+    ] as const) {
+      await db.query(
+        `INSERT INTO ${table} (sheep_id, ${column})
+         SELECT mine.id, (now() AT TIME ZONE 'Asia/Seoul')::date - days
+         FROM generate_series(1, $2::int) AS days,
+           (SELECT sheep.id FROM sheep JOIN rooms ON rooms.id = room_id
+            WHERE code = $1 ORDER BY sheep.created_at LIMIT 1) AS mine`,
+        [code, count],
+      );
+    }
+  } finally {
+    await db.end();
+  }
+}

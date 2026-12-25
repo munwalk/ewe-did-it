@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { RoomView, Sheep } from './api';
+import type { Closet, RoomView, Sheep } from './api';
 
 const CODE = 'AbCdEf123456';
 const TOKEN = 'k'.repeat(43);
@@ -28,6 +28,8 @@ const sheep = (n: number): Sheep => ({
 });
 
 let view: RoomView;
+/** 움직임 줄이기 */
+let calm: boolean;
 let calls: { path: string; body: unknown }[];
 /** 'POST /recover'처럼 끝이 맞는 요청의 응답을 바꾼다 */
 let replies: Record<string, () => Promise<Response> | Response>;
@@ -82,8 +84,9 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
+  calm = false;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: calm && query.includes('reduced-motion'),
     addEventListener() {},
     removeEventListener() {},
   }));
@@ -495,4 +498,100 @@ it('설정에서 이름과 목표를 바꾸고 되찾기 링크를 복사한다'
   await user.click(await button('저장'));
   expect(await button(/^내 양 선장/)).toBeTruthy();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+const closet = (change: Partial<Closet> = {}): Closet => ({
+  wool: 1,
+  shears: 1,
+  fur: 0,
+  items: [],
+  ...change,
+});
+const scarf = { id: 'k1', kind: 'scarf', color: 'mustard' } as const;
+
+async function openHut() {
+  open(`/r/${CODE}`);
+  await userEvent.click(await button('메뉴'));
+  await userEvent.click(await button(/^뜨개방/));
+}
+
+it('양털이 없으면 뜰 수 없고, 빈 옷장에서는 뜨러 간다', async () => {
+  room(2, 0);
+  replies['/me/closet'] = () => json(closet({ wool: 0, shears: 0, fur: 3 }));
+  await openHut();
+  expect(await screen.findByText('털 깎기까지 4번 더')).toBeTruthy();
+  expect(screen.getByText('털이 자라면 뜰 수 있어')).toBeTruthy();
+  expect((await button('아직 양털이 없어요')).hasAttribute('disabled')).toBe(
+    true,
+  );
+  await userEvent.click(await button('내 옷장'));
+  expect(screen.getByText('옷이 하나도 없네...')).toBeTruthy();
+  await userEvent.click(await button('뜨러 가기'));
+  expect(await button('아직 양털이 없어요')).toBeTruthy();
+});
+
+it('떠서 친구에게 선물한다', async () => {
+  calm = true;
+  room(2, 0);
+  replies['/me/closet'] = () => json(closet());
+  replies['/me/knits'] = () =>
+    json(
+      {
+        id: 'k1',
+        closet: closet({
+          wool: 0,
+          items: [{ ...scarf, worn: false, giftFrom: null }],
+        }),
+      },
+      201,
+    );
+  replies['/k1/gift'] = () => json(closet({ wool: 0 }));
+  await openHut();
+  await userEvent.dblClick(await button('목도리 뜨기'));
+  expect(await screen.findByText('겨자 목도리 완성!')).toBeTruthy();
+  expect(posts('/me/knits').map(({ body }) => body)).toEqual([
+    { kind: 'scarf', color: 'mustard' },
+  ]);
+  await userEvent.click(await button('선물하기'));
+  expect(screen.getByText('누구한테 줄까?')).toBeTruthy();
+  await userEvent.click(await button('양1'));
+  expect(await screen.findByText('양1에게 겨자 목도리 선물!')).toBeTruthy();
+  expect(posts('/k1/gift')[0].body).toEqual({ sheepId: 'sheep-1' });
+});
+
+it('뜨다가 실패하면 처음으로 돌아가고 다시 뜰 수 있다', async () => {
+  calm = true;
+  room(2, 0);
+  replies['/me/closet'] = () => json(closet());
+  replies['/me/knits'] = () => Promise.reject(new TypeError('offline'));
+  await openHut();
+  await userEvent.click(await button('목도리 뜨기'));
+  expect(await screen.findByText(/지금은 안 돼요/)).toBeTruthy();
+  expect((await button('목도리 뜨기')).hasAttribute('disabled')).toBe(false);
+});
+
+it('다 자란 털을 깎고, 옷을 입었다 벗는다', async () => {
+  calm = true;
+  room(2, 0);
+  const item = { ...scarf, giftFrom: '지은' };
+  replies['/me/closet'] = () =>
+    json(closet({ wool: 0, fur: 8, items: [{ ...item, worn: false }] }));
+  replies['/me/shear'] = () =>
+    json(closet({ fur: 1, items: [{ ...item, worn: false }] }));
+  replies['/k1/worn'] = () => {
+    const { worn } = posts('/k1/worn').at(-1)!.body as { worn: boolean };
+    return json(closet({ fur: 1, items: [{ ...item, worn }] }));
+  };
+  await openHut();
+  await userEvent.click(await button('털 깎기'));
+  expect(await screen.findByText('시원해! 양털 한 뭉치')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '털 깎기' })).toBeNull();
+  await userEvent.click(await button('내 옷장'));
+  expect(screen.getByText('지은이가 떠줌')).toBeTruthy();
+  await userEvent.click(await button('겨자 목도리, 입기'));
+  expect(await screen.findByText('어때, 잘 어울려?')).toBeTruthy();
+  await userEvent.click(await button('겨자 목도리, 입는 중'));
+  expect(await button('겨자 목도리, 입기')).toBeTruthy();
+  await userEvent.click(await button('나가기'));
+  expect(await button('메뉴')).toBeTruthy();
 });
