@@ -17,11 +17,14 @@ import type { Actor } from './flock';
 import { UNIT } from './geometry';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import type { Move, Stage } from './stage';
+import { Things } from './Things';
 
 interface MeadowProps {
   stage: Stage;
   info: SheepInfo;
   view: RoomView;
+  /** 욕탕이나 뜨개방에 가려져 있다 */
+  covered: boolean;
 }
 
 /** 양 그림을 놓는 상자의 너비. 실제 크기는 scale로 맞춘다 */
@@ -92,7 +95,7 @@ function useMove(
   }, [body, move, id]);
 }
 
-export function Meadow({ stage, info, view }: MeadowProps) {
+export function Meadow({ stage, info, view, covered }: MeadowProps) {
   useSyncExternalStore(stage.subscribe, stage.getVersion);
   const [scene, scale] = useScale();
   const layout = useMedia(PC) ? 'pc' : 'phone';
@@ -114,23 +117,26 @@ export function Meadow({ stage, info, view }: MeadowProps) {
 
   useEffect(() => {
     stage.enter();
-    const watch = () => {
-      if (document.visibilityState === 'visible') stage.flock.resume();
-      else stage.flock.pause();
-    };
-    document.addEventListener('visibilitychange', watch);
-    return () => {
-      document.removeEventListener('visibilitychange', watch);
-      stage.leave();
-    };
+    return () => stage.leave();
   }, [stage]);
+
+  useEffect(() => {
+    const watch = () => {
+      if (document.visibilityState === 'visible' && !covered) {
+        stage.flock.resume();
+      } else stage.flock.pause();
+    };
+    watch();
+    document.addEventListener('visibilitychange', watch);
+    return () => document.removeEventListener('visibilitychange', watch);
+  }, [stage, covered]);
 
   const shown = stage.flock.actors.flatMap((actor) => {
     const one = view.sheep.find(({ id }) => id === actor.id);
     return one ? [{ actor, one }] : [];
   });
   const images = new Set(
-    shown.flatMap(({ one: { state, wearing = [] } }) =>
+    shown.flatMap(({ one: { state, wearing } }) =>
       meadowImages(state, wearing),
     ),
   );
@@ -142,6 +148,7 @@ export function Meadow({ stage, info, view }: MeadowProps) {
           <span key={src} style={{ backgroundImage: `url(${src})` }} />
         ))}
       </div>
+      <Things stage={stage} />
       <ul className="flock">
         {shown.map(({ actor, one }, i) => (
           <MeadowSheep
@@ -279,7 +286,8 @@ function MeadowSheep(props: {
             onContextMenu={(event) => event.preventDefault()}
             onClick={(event) => {
               // 키보드로 누르면 detail이 0이다
-              if (event.detail === 0 || hand.isTap()) stage.tap(id);
+              if (event.detail === 0) stage.press(id);
+              else if (hand.isTap()) stage.tap(id);
             }}
           >
             <span

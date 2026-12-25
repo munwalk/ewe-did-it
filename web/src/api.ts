@@ -9,14 +9,31 @@ export interface Sheep {
   state: SheepState;
   canWash: boolean;
   checkedInToday: boolean;
-  wearing?: Item[];
+  wearing: Item[];
 }
 
 export interface RoomView {
   room: { code: string; name: string };
   /** 입장한 순서 */
   sheep: Sheep[];
-  me: { sheepId: string; checkedInToday: boolean; fur: number } | null;
+  me: Me | null;
+}
+
+export interface Me {
+  sheepId: string;
+  checkedInToday: boolean;
+  /** 털이 자란 칸. 7칸이면 깎는다. 7보다 클 수 있다 */
+  fur: number;
+  unseenNews: number;
+}
+
+export interface News {
+  id: string;
+  from: { id: string; nickname: string };
+  daysAgo: number;
+  seen: boolean;
+  /** 선물 받은 옷. 씻겨준 소식이면 null */
+  knit: (Item & { worn: boolean }) | null;
 }
 
 /** message는 서버가 준 한국어 문구라서 화면에 그대로 띄운다. */
@@ -44,7 +61,7 @@ async function request<T>(
       headers: body && { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
     });
-    data = await response.json();
+    data = response.status === 204 ? undefined : await response.json();
   } catch {
     // 서버가 꺼져 있으면 프록시가 JSON이 아닌 응답을 준다
     throw new ApiError('NETWORK', OFFLINE);
@@ -72,8 +89,39 @@ export const api = {
       input,
     ),
 
-  checkin: (code: string) =>
-    request<{ state: SheepState }>('POST', `${room(code)}/me/checkin`),
+  /** bath는 더러운 내 양을 욕조에 넣고 "했어!"를 눌렀다는 뜻이다 */
+  checkin: (code: string, bath = false) =>
+    request<{ state: SheepState }>('POST', `${room(code)}/me/checkin`, {
+      bath,
+    }),
+
+  wash: (code: string, sheepId: string) =>
+    request<{ state: SheepState }>(
+      'POST',
+      `${room(code)}/sheep/${sheepId}/wash`,
+    ),
+
+  updateMe: (code: string, input: { nickname?: string; goal?: string }) =>
+    request<{ nickname: string; goal: string }>(
+      'PATCH',
+      `${room(code)}/me`,
+      input,
+    ),
+
+  /** 내 양의 토큰. 어디에도 저장하지 않는다 */
+  recovery: (code: string) =>
+    request<{ token: string }>('POST', `${room(code)}/me/recovery`),
+
+  news: (code: string) =>
+    request<{ news: News[] }>('GET', `${room(code)}/me/news`),
+
+  markNewsSeen: (code: string, ids: string[]) =>
+    request<void>('POST', `${room(code)}/me/news/seen`, { ids }),
+
+  setWorn: (code: string, knitId: string, worn: boolean) =>
+    request<unknown>('PUT', `${room(code)}/me/knits/${knitId}/worn`, {
+      worn,
+    }),
 
   recover: (code: string, token: string, replace: boolean) =>
     request<{ sheepId: string }>('POST', `${room(code)}/recover`, {

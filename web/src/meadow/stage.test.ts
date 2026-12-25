@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Sheep, SheepState } from '../api';
 import { slots } from './flock.fixture';
@@ -10,6 +11,7 @@ const sheep = (id: string, state: SheepState, canWash = false): Sheep => ({
   state,
   canWash,
   checkedInToday: false,
+  wearing: [],
 });
 
 let stage: Stage;
@@ -192,4 +194,46 @@ it('움직임 줄이기를 켜도 들고 문지를 수 있다. 폴짝과 털은 
   stage.hand.move('me', { x: x + 20, y });
   expect(stage.hand.petting).toBeDefined();
   expect(stage.bits).toHaveLength(0);
+});
+
+it('씻길 수 있는 양을 들면 욕조가 나오고, 욕조에 놓으면 알려준다', () => {
+  open([sheep('me', 'fluffy'), sheep('a', 'dirty', true)]);
+  const brought: string[] = [];
+  stage.whenBrought((id, thing) => brought.push(`${id} ${thing}`));
+  const home = at('a');
+  stage.hand.down('a', back('a'));
+  vi.advanceTimersByTime(300);
+  expect(stage.hint()).toBe('욕조에 넣어보세요');
+  stage.hand.move('a', { x: 50, y: 30 });
+  vi.advanceTimersByTime(1500);
+  expect(stage.hand.held?.over).toBe('tub');
+  expect(stage.hint()).toBe('놓으면 씻겨요');
+  stage.hand.up('a');
+  expect(brought).toEqual(['a tub']);
+  // 양은 들기 전 자리로 돌아간다
+  expect(at('a').x).toBeCloseTo(home.x, 0);
+  expect(at('a').y).toBeCloseTo(home.y, 0);
+});
+
+it('더러운 내 양은 욕조로 가고, 깨끗하거나 이미 씻겨준 친구 양은 갈 곳이 없다', () => {
+  open([
+    sheep('me', 'dusty'),
+    sheep('a', 'fluffy'),
+    sheep('b', 'dirty', false),
+  ]);
+  expect(['me', 'a', 'b'].map((id) => stage.thingFor(id))).toEqual([
+    'tub',
+    null,
+    null,
+  ]);
+});
+
+it('키보드로 누르면 씻길 수 있는 양은 바로 욕조로 가고, 아니면 폴짝 뛴다', () => {
+  open([sheep('me', 'fluffy'), sheep('a', 'dirty', true)]);
+  const brought: string[] = [];
+  stage.whenBrought((id) => brought.push(id));
+  stage.press('a');
+  stage.press('me');
+  expect(brought).toEqual(['a']);
+  expect(said('me')).toBe('왔어?');
 });

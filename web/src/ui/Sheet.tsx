@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId } from 'react';
+import { useDialog } from './useDialog';
 
 interface SheetProps {
   title: string;
@@ -7,43 +8,27 @@ interface SheetProps {
   children: ReactNode;
 }
 
-/** 아래에서 올라온 창. 화면에서 빼면 닫힌다. */
+/** 아래에서 올라온 창 */
 export function Sheet({ title, onDismiss, children }: SheetProps) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const dialog = useDialog(onDismiss);
+  const { ref } = dialog;
   const titleId = useId();
 
   useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
-
-  useEffect(() => {
-    const dialog = ref.current!;
+    const box = ref.current!;
     const dismissOutside = (event: MouseEvent) => {
       // 바깥을 눌러도 창의 안쪽 여백을 눌러도 target은 창이라 좌표로 가른다
-      if (event.target !== dialog || event.detail === 0) return;
-      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      if (event.target !== box || event.detail === 0) return;
+      const { left, right, top, bottom } = box.getBoundingClientRect();
       const { clientX: x, clientY: y } = event;
       if (x < left || x > right || y < top || y > bottom) onDismiss();
     };
-    dialog.addEventListener('click', dismissOutside);
-    return () => dialog.removeEventListener('click', dismissOutside);
-  }, [onDismiss]);
+    box.addEventListener('click', dismissOutside);
+    return () => box.removeEventListener('click', dismissOutside);
+  }, [ref, onDismiss]);
 
   return (
-    <dialog
-      ref={ref}
-      className="card sheet"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onDismiss();
-      }}
-      onClose={() => {
-        // 브라우저는 cancel을 막아도 두 번째에는 그냥 닫는다. 다시 열고 부모에게 묻는다
-        ref.current?.showModal();
-        onDismiss();
-      }}
-    >
+    <dialog {...dialog} className="card sheet" aria-labelledby={titleId}>
       <header className="card-head">
         <h2 id={titleId}>{title}</h2>
         <button type="button" className="small-button" onClick={onDismiss}>

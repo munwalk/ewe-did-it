@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { RoomView } from '../api';
 import type { Stage } from '../meadow/stage';
+import { MenuIcon } from '../ui/icons';
 import { REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { headText } from './headText';
 
@@ -8,9 +9,10 @@ interface TopBarProps {
   stage: Stage;
   view: RoomView;
   onMenu?: () => void;
+  hasNews: boolean;
 }
 
-export function TopBar({ stage, view, onMenu }: TopBarProps) {
+export function TopBar({ stage, view, onMenu, hasNews }: TopBarProps) {
   useSyncExternalStore(stage.subscribe, stage.getVersion);
   const calm = useMedia(REDUCED_MOTION);
   const { room, sheep } = view;
@@ -37,12 +39,11 @@ export function TopBar({ stage, view, onMenu }: TopBarProps) {
         <button
           type="button"
           className="round-button"
-          aria-label="메뉴"
+          aria-label={hasNews ? '메뉴, 새 소식이 있어요' : '메뉴'}
           onClick={onMenu}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
+          <MenuIcon />
+          {hasNews && <span className="red-dot" />}
         </button>
       )}
     </header>

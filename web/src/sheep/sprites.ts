@@ -18,6 +18,20 @@ export type SpritePose =
   | { type: 'pet'; cell: number }
   | { type: 'lift'; cell: number };
 
+export const KIND_NAME: Record<ItemKind, string> = {
+  scarf: '목도리',
+  hat: '모자',
+  socks: '양말',
+};
+export const COLOR_NAME: Record<ItemColor, string> = {
+  navy: '남색',
+  mustard: '겨자',
+  green: '초록',
+};
+/** 초록 목도리 */
+export const itemName = ({ kind, color }: Item) =>
+  `${COLOR_NAME[color]} ${KIND_NAME[kind]}`;
+
 /** 겹치는 순서. 뒤의 것이 위에 온다 */
 const LAYERS: ItemKind[] = ['socks', 'scarf', 'hat'];
 

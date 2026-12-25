@@ -1,5 +1,12 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -17,6 +24,7 @@ const sheep = (n: number): Sheep => ({
   state: 'fluffy',
   canWash: false,
   checkedInToday: false,
+  wearing: [],
 });
 
 let view: RoomView;
@@ -34,7 +42,12 @@ function room(count: number, me: number | null = null, checkedIn = false) {
     me:
       me === null
         ? null
-        : { sheepId: `sheep-${me}`, checkedInToday: checkedIn, fur: 0 },
+        : {
+            sheepId: `sheep-${me}`,
+            checkedInToday: checkedIn,
+            fur: 0,
+            unseenNews: 0,
+          },
   };
 }
 
@@ -58,6 +71,9 @@ beforeEach(() => {
   // jsdom에는 dialog를 여는 기능이 없다
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
   };
   vi.stubGlobal(
     'ResizeObserver',
@@ -328,8 +344,9 @@ it('없는 방이면 첫 화면으로 가는 길을 준다', async () => {
 it('다섯 명이 다 차면 메뉴에 친구 부르기가 없다', async () => {
   room(5, 0);
   open(`/r/${CODE}`);
-  await button('오늘 했어요');
-  expect(screen.queryByRole('button', { name: '메뉴' })).toBeNull();
+  await userEvent.click(await button('메뉴'));
+  expect(await button(/^소식/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^친구 부르기/ })).toBeNull();
 });
 
 it('다른 앱에 갔다 돌아오면 들판을 다시 불러온다', async () => {
@@ -339,4 +356,143 @@ it('다른 앱에 갔다 돌아오면 들판을 다시 불러온다', async () =
   view.sheep[0].nickname = '새이름';
   document.dispatchEvent(new Event('visibilitychange'));
   expect(await button(/새이름/)).toBeTruthy();
+});
+
+/** 키보드로 다섯 번 문지르면 끝난다 */
+async function scrubClean() {
+  const sheep = await button('양 문질러 씻기기');
+  for (let i = 0; i < 5; i++) fireEvent.click(sheep);
+}
+const press = async (name: RegExp) => fireEvent.click(await button(name));
+
+it('친구 양은 다 문질렀을 때만 씻겨주기를 부른다', async () => {
+  room(2, 0);
+  Object.assign(view.sheep[1], { state: 'dirty', canWash: true });
+  replies['/wash'] = () => {
+    Object.assign(view.sheep[1], { state: 'dusty', canWash: false });
+    return json({ state: 'dusty' });
+  };
+  open(`/r/${CODE}`);
+  await press(/^양1/);
+  await userEvent.click(await button('그만'));
+  expect(posts('/wash')).toHaveLength(0);
+
+  await press(/^양1/);
+  await scrubClean();
+  expect(await screen.findByText('한결 깨끗해졌어요')).toBeTruthy();
+  expect(posts('/wash')).toHaveLength(1);
+  await userEvent.click(await button('들판으로 돌아가기'));
+  expect(await screen.findByText('좀 살겠다')).toBeTruthy();
+});
+
+it('씻겨주기에 실패하면 들판으로 돌아와서 이유를 알려준다', async () => {
+  room(2, 0);
+  Object.assign(view.sheep[1], { state: 'dirty', canWash: true });
+  replies['/wash'] = () => Promise.reject(new TypeError('offline'));
+  open(`/r/${CODE}`);
+  await press(/^양1/);
+  await scrubClean();
+  expect(await screen.findByText(/지금은 안 돼요/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '그만' })).toBeNull();
+});
+
+it('더러운 내 양은 했는지 묻고, 했다고 할 때만 인증한다', async () => {
+  room(2, 0);
+  view.sheep[0].state = 'dirty';
+  replies['/me/checkin'] = () => {
+    room(2, 0, true);
+    return json({ state: 'fluffy' });
+  };
+  open(`/r/${CODE}`);
+  await press(/^내 양/);
+  await userEvent.click(await button('아직...'));
+  expect(await screen.findByText('하고 오면 씻겨줘!')).toBeTruthy();
+  expect(posts('/me/checkin')).toHaveLength(0);
+
+  await press(/^내 양/);
+  await userEvent.click(await button('했어!'));
+  await scrubClean();
+  expect(await screen.findByText('양0 양이 뽀송해졌어요')).toBeTruthy();
+  expect(posts('/me/checkin').map(({ body }) => body)).toEqual([
+    { bath: true },
+  ]);
+  expect(posts('/wash')).toHaveLength(0);
+  await userEvent.click(await button('들판으로 돌아가기'));
+  expect(await screen.findByText('뽀송!')).toBeTruthy();
+});
+
+it('인증에 실패하면 욕탕이 열리지 않는다', async () => {
+  room(2, 0);
+  view.sheep[0].state = 'dirty';
+  replies['/me/checkin'] = () => Promise.reject(new TypeError('offline'));
+  open(`/r/${CODE}`);
+  await press(/^내 양/);
+  await userEvent.click(await button('했어!'));
+  expect(await screen.findByText(/지금은 안 돼요/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '그만' })).toBeNull();
+});
+
+it('소식을 열면 읽은 것이 되고 빨간 점이 사라진다. 선물은 입어볼 수 있다', async () => {
+  room(2, 0);
+  view.me!.unseenNews = 2;
+  const from = { id: 'sheep-1', nickname: '지은' };
+  replies['GET /api/rooms/' + CODE + '/me/news'] = () =>
+    json({
+      news: [
+        {
+          id: 'knit',
+          from,
+          daysAgo: 0,
+          seen: false,
+          knit: { kind: 'scarf', color: 'green', worn: false },
+        },
+        { id: 'wash', from, daysAgo: 1, seen: true, knit: null },
+      ],
+    });
+  replies['/news/seen'] = () => {
+    view.me!.unseenNews = 0;
+    return new Response(null, { status: 204 });
+  };
+  replies['/worn'] = () => json({});
+  open(`/r/${CODE}`);
+  await userEvent.click(await button('메뉴, 새 소식이 있어요'));
+  await userEvent.click(await button(/^소식, 새 소식이 두 개/));
+  expect(
+    await screen.findByText('지은이가 초록 목도리를 떠줬어요'),
+  ).toBeTruthy();
+  expect(screen.getByText('지은이가 내 양을 씻겨줬어요')).toBeTruthy();
+  expect(posts('/news/seen')[0].body).toEqual({ ids: ['knit'] });
+  await userEvent.click(await button('입어보기'));
+  expect(await screen.findByText('따뜻해!')).toBeTruthy();
+  expect(posts('/knit/worn').map(({ body }) => body)).toEqual([{ worn: true }]);
+  expect(await button('메뉴')).toBeTruthy();
+});
+
+it('설정에서 이름과 목표를 바꾸고 되찾기 링크를 복사한다', async () => {
+  const user = userEvent.setup();
+  room(2, 0);
+  replies['/me/recovery'] = () => json({ token: TOKEN });
+  replies['PATCH /api/rooms/' + CODE + '/me'] = () => {
+    view.sheep[0].nickname = '선장';
+    return json({ nickname: '선장', goal: '목표0' });
+  };
+  open(`/r/${CODE}`);
+  await user.click(await button('메뉴'));
+  await user.click(await button(/^설정/));
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('button', { name: '되찾기 링크 복사' })
+        .hasAttribute('disabled'),
+    ).toBe(false),
+  );
+  await user.click(await button('되찾기 링크 복사'));
+  expect(await navigator.clipboard.readText()).toBe(
+    `${window.location.origin}/r/${CODE}#key=${TOKEN}`,
+  );
+  await user.clear(screen.getByLabelText(/이름/));
+  await user.type(screen.getByLabelText(/이름/), '선장');
+  await user.click(await button('저장'));
+  expect(await button(/^내 양 선장/)).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

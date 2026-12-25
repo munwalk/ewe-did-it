@@ -1,8 +1,8 @@
 import type { Sheep } from '../api';
 import { Flock } from './flock';
-import type { Layout, Place } from './geometry';
+import { isDirty, type Layout, type Place } from './geometry';
 import { type DropThing, Hand, type Point } from './hand';
-import { ANSWER, Lines, moodOf, rubLine, WASHED } from './lines';
+import { afterBath, ANSWER, Lines, rubLine, WASHED } from './lines';
 
 export type Move = 'hop' | 'hum' | 'puff';
 
@@ -22,6 +22,9 @@ export interface StageInput {
   /** 움직임 줄이기 */
   calm: boolean;
 }
+
+/** 양을 욕조나 집에 데려갔을 때 */
+export type Bring = (id: string, thing: DropThing) => void;
 
 const HELD_BEFORE = 'ewe:held';
 const MAX_BITS = 12;
@@ -52,6 +55,7 @@ export class Stage {
   private ticker?: ReturnType<typeof setInterval>;
   private readonly lines = new Lines();
   private arrivals: (() => void)[] = [];
+  private bring: Bring = () => {};
 
   constructor() {
     const changed = () => this.changed();
@@ -73,7 +77,12 @@ export class Stage {
           this.move(id, 'hop');
           this.say(id, this.lines.next(mine, 'down', state), 1300);
         }),
-      onDrop: (id, _thing, home) => this.sendHome(id, home),
+      onDrop: (id, thing, home) => {
+        // 들기 전 자리로 돌려놓고, 나머지는 화면이 이어서 한다
+        const actor = this.flock.find(id);
+        if (actor) this.flock.land(actor, home, 420);
+        this.bring(id, thing);
+      },
       thingFor: (id) => this.thingFor(id),
     });
   }
@@ -86,6 +95,10 @@ export class Stage {
   };
 
   getVersion = () => this.version;
+
+  whenBrought(bring: Bring) {
+    this.bring = bring;
+  }
 
   update(input: StageInput) {
     this.input = input;
@@ -151,6 +164,23 @@ export class Stage {
     });
   }
 
+  /** 키보드로 눌렀을 때. 들 수 없으니 씻길 수 있는 양은 바로 욕조로 간다 */
+  press(id: string) {
+    if (this.thingFor(id) === 'tub') this.bring(id, 'tub');
+    else this.tap(id);
+  }
+
+  /** 목욕하고 나왔다. 내 양이면 다 같이 폴짝 뛴다 */
+  comeOut(id: string) {
+    this.after(250, () =>
+      this.withSheep(id, ({ state }, mine) => {
+        this.move(id, 'hop');
+        this.say(id, afterBath(state), 1700);
+        if (mine) this.hopFriends();
+      }),
+    );
+  }
+
   /** 내 양이 맨 앞에 설 때까지 기다린다. 걷지 못하면 바로 끝난다 */
   gatherAround(): Promise<void> {
     const me = this.flock.find(this.input?.myId ?? '');
@@ -168,13 +198,17 @@ export class Stage {
 
   /** 오늘 한 것을 다 같이 축하한다 */
   cheer() {
+    const me = this.input?.myId;
+    if (!me) return;
+    this.move(me, 'puff');
+    this.say(me, '오늘은 끝!', 2000);
+    this.hopFriends();
+  }
+
+  private hopFriends() {
     this.input?.sheep.forEach(({ id, state }, i) => {
-      if (id === this.input?.myId) {
-        this.move(id, 'puff');
-        this.say(id, '오늘은 끝!', 2000);
-      } else if (state !== 'sulky') {
-        this.after(250 + i * 90, () => this.move(id, 'hop'));
-      }
+      if (id === this.input?.myId || state === 'sulky') return;
+      this.after(250 + i * 90, () => this.move(id, 'hop'));
     });
   }
 
@@ -200,19 +234,19 @@ export class Stage {
     const { held } = this.hand;
     const sheep = this.input?.sheep.find(({ id }) => id === held?.id);
     if (!held || !sheep) return null;
-    const isClean = moodOf(sheep.state) === 'clean';
-    return isClean && sheep.id !== this.input?.myId
+    if (this.thingFor(sheep.id) === 'tub') {
+      return held.over ? '놓으면 씻겨요' : '욕조에 넣어보세요';
+    }
+    return !isDirty(sheep.state) && sheep.id !== this.input?.myId
       ? '흔들흔들'
       : '잔디에 내려놓으세요';
   }
 
-  thingFor(_id: string): DropThing | null {
-    return null;
-  }
-
-  private sendHome(id: string, home: Place) {
-    const actor = this.flock.find(id);
-    if (actor) this.flock.land(actor, home, 420);
+  /** 이 양을 데려갈 수 있는 곳 */
+  thingFor(id: string): DropThing | null {
+    const sheep = this.input?.sheep.find((one) => one.id === id);
+    if (!sheep || !isDirty(sheep.state)) return null;
+    return id === this.input?.myId || sheep.canWash ? 'tub' : null;
   }
 
   private lifted(id: string) {
@@ -238,7 +272,7 @@ export class Stage {
     return (
       myId !== undefined &&
       sheep.id !== myId &&
-      moodOf(sheep.state) !== 'clean' &&
+      isDirty(sheep.state) &&
       !sheep.canWash
     );
   }

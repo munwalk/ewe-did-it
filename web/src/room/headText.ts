@@ -1,6 +1,6 @@
-const COUNT = ['', '한', '두', '세', '네', '다섯'];
-const people = (count: number) =>
-  COUNT[count] ? `${COUNT[count]} 명` : `${count}명`;
+import { counted } from '../ui/korean';
+
+const people = (count: number) => counted(count, '명');
 
 /** 들판 위쪽 글. "네 명 중 두 명 했어요" */
 export function headText(total: number, done: number): string {

@@ -1,9 +1,11 @@
+import { GearIcon } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
 
 export interface MenuItem {
   name: string;
   note: string;
-  image: string;
+  /** 없으면 설정 그림을 쓴다 */
+  image?: string;
   onOpen: () => void;
 }
 
@@ -24,7 +26,7 @@ export function MenuSheet({ items, onClose }: MenuSheetProps) {
               aria-label={`${name}, ${note}`}
               onClick={onOpen}
             >
-              <img src={image} alt="" />
+              {image ? <img src={image} alt="" /> : <GearIcon />}
               <span>
                 <b>{name}</b>
                 <small>{note}</small>

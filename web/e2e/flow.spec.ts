@@ -158,3 +158,45 @@ for (const height of [844, 664]) {
     ).toBe(true);
   });
 }
+
+for (const [name, width, height] of [
+  ['폰', 390, 844],
+  ['짧은 폰', 390, 664],
+  ['PC', 1440, 810],
+] as const) {
+  test(`친구 양을 욕조에 넣고 문질러서 씻겨준다 ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const room = await seedRoom(3);
+    await enter(page, room);
+    await page.goto(`/r/${room.code}`);
+    const friend = page.getByRole('button', { name: /^서연2.*꼬질/ });
+    const from = await back(friend);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await expect(page.getByText('욕조에 넣어보세요')).toBeVisible();
+    const tub = (await page.locator('.thing[data-kind="tub"]').boundingBox())!;
+    await page.mouse.move(tub.x + tub.width * 0.45, tub.y + tub.height * 0.45, {
+      steps: 10,
+    });
+    await expect(page.getByText('놓으면 씻겨요')).toBeVisible();
+    await page.mouse.up();
+
+    const sheep = page.getByRole('button', { name: '양 문질러 씻기기' });
+    const box = (await sheep.boundingBox())!;
+    const done = page.getByRole('button', { name: '들판으로 돌아가기' });
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+    await page.mouse.down();
+    for (let i = 0; i < 15 && !(await done.isVisible()); i++) {
+      const y = box.y + box.height * (0.19 + (i % 5) * 0.085);
+      await page.mouse.move(box.x + box.width * (i % 2 ? 0.2 : 0.82), y, {
+        steps: 14,
+      });
+    }
+    await page.mouse.up();
+    await expect(page.getByText('한결 깨끗해졌어요')).toBeVisible();
+    await done.click();
+    await expect(
+      page.getByRole('button', { name: /^서연2.*먼지/ }),
+    ).toBeVisible();
+  });
+}

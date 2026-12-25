@@ -1,9 +1,8 @@
+import { counted } from '../ui/korean';
 import { Sheet } from '../ui/Sheet';
 import { ShareButton } from '../ui/ShareButton';
 
-const SEATS = ['', '한', '두', '세', '네', '다섯'];
-
-export const seatsLeft = (left: number) => `${SEATS[left]} 자리 남았어요`;
+export const seatsLeft = (left: number) => `${counted(left, '자리')} 남았어요`;
 
 interface InviteSheetProps {
   code: string;

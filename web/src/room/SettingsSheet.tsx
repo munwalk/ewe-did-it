@@ -1,0 +1,90 @@
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { api, type Sheep } from '../api';
+import { Sheet } from '../ui/Sheet';
+import { TextField } from '../ui/TextField';
+import { useOnce } from '../ui/useOnce';
+import { RecoveryLink, recoveryUrl } from './RecoveryLink';
+
+interface SettingsSheetProps {
+  code: string;
+  sheep: Sheep;
+  onSaved: (saved: { nickname: string; goal: string }) => void;
+  onClose: () => void;
+}
+
+export function SettingsSheet(props: SettingsSheetProps) {
+  const { code, sheep, onSaved, onClose } = props;
+  const [nickname, setNickname] = useState(sheep.nickname);
+  const [goal, setGoal] = useState(sheep.goal);
+  const [error, setError] = useState('');
+  const [link, setLink] = useState<string>();
+
+  // 누른 다음에 받으면 아이폰이 복사를 막아서 미리 받아둔다
+  useEffect(() => {
+    let closed = false;
+    api.recovery(code).then(
+      ({ token }) => {
+        if (!closed) setLink(recoveryUrl(code, token));
+      },
+      // 못 받으면 복사 버튼이 꺼진 채로 남는다
+      () => {},
+    );
+    return () => {
+      closed = true;
+    };
+  }, [code]);
+
+  const [save, saving] = useOnce(
+    useCallback(async () => {
+      setError('');
+      if (nickname === sheep.nickname && goal === sheep.goal) {
+        onClose();
+        return;
+      }
+      try {
+        onSaved(await api.updateMe(code, { nickname, goal }));
+      } catch (cause) {
+        setError((cause as Error).message);
+      }
+    }, [code, sheep, nickname, goal, onSaved, onClose]),
+  );
+
+  return (
+    <Sheet title="설정" onDismiss={onClose}>
+      <form
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <TextField
+          label="이름"
+          max={10}
+          value={nickname}
+          onChange={setNickname}
+          placeholder="지은"
+        />
+        <TextField
+          label="매일 할 목표"
+          max={7}
+          value={goal}
+          onChange={setGoal}
+          placeholder="책 10쪽"
+        />
+        {error && (
+          <p className="field-note" role="alert" data-error="true">
+            {error}
+          </p>
+        )}
+        <RecoveryLink link={link}>
+          <b>내 양 되찾기 링크</b>
+          <br />
+          다른 폰에서 열면 내 양이 따라와요
+        </RecoveryLink>
+        <button type="submit" className="button primary" disabled={saving}>
+          저장
+        </button>
+      </form>
+    </Sheet>
+  );
+}
