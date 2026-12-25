@@ -3,12 +3,13 @@
 규칙, DB, API는 이 문서에 있다. 화면, 손동작, 움직임은 아래 문서를 따른다. 서로 다르면 아래 문서가 맞다.
 - `docs/screens.md` 화면과 자리, `docs/roaming.md` 돌아다니기, `docs/petting.md` 쓰다듬기, `docs/badges.md` 배지
 - `docs/extra.md` 처음, 빈 화면, 떠날 때, 문제가 생겼을 때 (`screens.md`보다 우선)
+- `docs/schedule.md` 하는 요일 고르기 (`screens.md`, `extra.md`보다 우선)
 - `docs/lines.json` 양이 하는 말, `docs/BUILD.md` 만드는 순서
 
 ## 흐름
 1. 방을 만들면 링크가 나온다. 단톡방에 공유한다
-2. 링크로 들어와 닉네임과 목표를 적으면 들판에 내 양이 생긴다
-3. 매일 "오늘 했어요"를 누르면 양이 뽀송해진다
+2. 링크로 들어와 닉네임과 목표를 적고 하는 요일을 고르면 들판에 내 양이 생긴다
+3. 하는 날마다 "오늘 했어요"를 누르면 양이 뽀송해진다
 4. 안 누르면 점점 꼬질꼬질해진다. 방 사람 모두에게 보인다
 5. 친구가 내 양을 씻겨줄 수 있고, 다음에 접속하면 누가 씻겨줬는지 뜬다
 6. 인증 7번마다 털을 깎아 양털을 얻고, 목도리, 모자, 양말을 떠서 입히거나 친구에게 선물한다
@@ -16,38 +17,46 @@
 ## 규칙
 
 ### 양 상태
-`빠진 날 = 오늘 - clean_on - 1` (한국 날짜, 일 단위)
+`밀린 날 = 오늘 - due_on` (한국 날짜, 일 단위). `due_on`은 다음에 해야 하는 날이다
 
-| 빠진 날 | 상태 | 이미지 |
+| 밀린 날 | 상태 | 이미지 |
 |---|---|---|
 | 0 이하 | 뽀송 | fluffy |
 | 1~2 | 먼지 | dusty |
 | 3~6 | 꼬질 | dirty |
 | 7 이상 | 삐짐 | sulky |
 
-- 입장한 날의 `clean_on`은 오늘이다
-- 인증하면 `clean_on = 오늘`. 같은 날 다시 눌러도 결과는 같다
-- 목표는 매일 하는 것만 받는다. 1~7자
+- 입장하거나 인증하면 `due_on` = 내일부터 봤을 때 첫 하는 날. 같은 날 다시 눌러도 결과는 같다
+- 밀리기 시작하면 쉬는 날도 센다
+- 목표는 1~7자
+
+### 하는 요일
+- 목표마다 하는 요일을 고른다. 안 고르면 매일이다. 하나는 골라야 한다
+- `days`는 월=1, 화=2, 수=4, 목=8, 금=16, 토=32, 일=64를 더한 값이다. 127이면 매일
+- 쉬는 날: 오늘이 하는 요일이 아니고, 오늘 아직 안 했고, 밀린 날이 0 이하일 때. 이미 더러우면 쉬는 요일이어도 쉬는 날이 아니다
+- 쉬는 날에 한 것도 1번이다. 털이 자라고 배지에도 센다
+- 요일을 바꾸면 바로 바뀐다. 오늘 했으면 `due_on` = 내일부터 첫 하는 날, 안 했고 뽀송하면 오늘부터 첫 하는 날. 이미 더러우면 `due_on`은 그대로라서 깨끗해지지 않는다
+- 다 같이 한 날은 쉬는 친구를 뺀 나머지가 모두 했고, 한 사람이 두 명 이상일 때다
 
 ### 인증 취소
 - "오늘 했어요"를 누르면 서버에 바로 저장하고, 화면에는 5초 동안 "취소"를 보여준다. 서버는 10초까지 받아준다
-- 인증할 때 누르기 전의 `clean_on`을 `checkins.prev_clean_on`에 적어둔다. 취소하면 기록을 지우고 `clean_on`을 그 값으로 되돌린다
+- 인증할 때 누르기 전의 `due_on`을 `checkins.prev_due_on`에 적어둔다. 취소하면 기록을 지우고 `due_on`을 그 값으로 되돌린다
 - 날짜가 아니라 마지막 기록을 본다. 누른 다음 자정이 지나도 취소할 수 있다
-- 욕탕에서 했거나, 누른 다음에 털을 깎았거나, `prev_clean_on`이 없는 예전 기록이면 `CANNOT_UNDO`
+- 욕탕에서 했거나, 누른 다음에 털을 깎았거나, `prev_due_on`이 없는 예전 기록이면 `CANNOT_UNDO`
 
 ### 씻겨주기
 한 단계만 깨끗해진다.
 
-| 지금 상태 | 씻긴 뒤 | clean_on |
+| 지금 상태 | 씻긴 뒤 | due_on |
 |---|---|---|
-| 삐짐 | 꼬질 | 오늘 - 4일 |
-| 꼬질 | 먼지 | 오늘 - 2일 |
-| 먼지 | 뽀송 | 오늘 - 1일 |
+| 삐짐 | 꼬질 | 오늘 - 3일 |
+| 꼬질 | 먼지 | 오늘 - 1일 |
+| 먼지 | 뽀송 | 오늘부터 봤을 때 첫 하는 날 |
 
 - 한 번 씻겨주면 주인이 다시 인증할 때까지 누구도 못 씻긴다. 마지막 인증일 뒤에 씻긴 기록이 있으면 거절한다. 인증한 적이 없으면 입장한 날부터 본다
 - 이 확인은 양 행을 잠근 뒤에 한다. 하루 한 번 유니크 제약도 그대로 둔다
 - 자기 양, 뽀송한 양, 털 깎은 날의 양, 다른 방의 양은 씻길 수 없다
-- 기록 추가와 `clean_on` 변경은 한 트랜잭션으로 한다
+- 기록 추가와 `due_on` 변경은 한 트랜잭션으로 한다
 - 씻겨줘도 인증한 것으로 치지 않는다
 - 친구와 동시에 씻기면 늦은 쪽은 `ALREADY_WASHED`를 받고 기록이 남지 않는다. 누가 먼저 씻겼는지(`washedBy`)와 지금 상태(`state`)를 같이 돌려준다
 - 더러운 내 양을 욕조에 넣으면 "오늘 할 일 했어?"를 묻는다. "했어!"를 누르면 씻기기가 아니라 인증 API를 부른다. 성공하면 욕탕이 열리고, 중간에 그만둬도 인증은 된 거라 뽀송하다
@@ -83,7 +92,7 @@
 - 횟수에서 계산하고 따로 저장하지 않는다. 기준과 세는 법은 `docs/badges.md`
 - 축하는 한 번만 보여준다. 어디까지 봤는지만 `medals_seen`에 저장한다
 
-### 이름과 목표 바꾸기
+### 이름, 목표, 요일 바꾸기
 - 설정에서 언제든 바꿀 수 있다. 글자 수와 이름이 겹치면 안 되는 규칙은 입장할 때와 같다
 - 인증 기록, 털 칸, 양털, 옷은 그대로 유지된다
 - 바꾼 이름과 목표는 바로 보인다. 오늘 이미 인증했으면 인증은 유지되고, 새 목표는 내일부터 인증한다
@@ -112,10 +121,12 @@
 
 ## DB
 - `rooms` id, code(유니크), name, created_at
-- `sheep` id, room_id, nickname, goal, token_hash(유니크), clean_on(date), medals_seen(jsonb), left_at, resting_at, last_seen_at, created_at
+- `sheep` id, room_id, nickname, goal, token_hash(유니크), days(smallint, 1~127), due_on(date), clean_on(date), medals_seen(jsonb), left_at, resting_at, last_seen_at, created_at
   - `left_at`과 `resting_at`이 빈 것만 (room_id, nickname) 유니크 (부분 유니크 인덱스)
+  - `clean_on`은 요일을 만들기 전에 쓰던 값이다. 남겨만 두고 계산에 쓰지 않는다. `checkins.prev_clean_on`도 같다
+  - 마이그레이션할 때 있던 양은 `days = 127`, `due_on = clean_on + 1일`이라 상태가 그대로다
   - `last_seen_at`을 만들 때 이미 있던 양은 마이그레이션한 시간으로 채웠다
-- `checkins` id, sheep_id, done_on(date), bathed, prev_clean_on(date), created_at
+- `checkins` id, sheep_id, done_on(date), bathed, prev_due_on(date), prev_clean_on(date), created_at
   - (sheep_id, done_on) 유니크
 - `washes` id, sheep_id, washer_id, washed_on(date), seen_at, created_at
   - (sheep_id, washed_on) 유니크
@@ -137,10 +148,10 @@
 | `POST /api/rooms` | 방 만들기 |
 | `GET /api/me/rooms` | 이 기기의 쿠키로 찾은 내 방 목록. 자세한 건 아래 "내 방 목록" |
 | `GET /api/rooms/:code` | 방, 양 전체, 내 정보. 자세한 건 아래 "방 보기" |
-| `POST /api/rooms/:code/sheep` | 입장. 토큰을 한 번만 돌려준다. 이미 내 양이 있으면 `ALREADY_JOINED` |
-| `PATCH /api/rooms/:code/me` | 이름과 목표 바꾸기 (`nickname`, `goal`). 보낸 것만 바꾼다. 이름이 겹치면 `NICKNAME_TAKEN` |
+| `POST /api/rooms/:code/sheep` | 입장 (`nickname`, `goal`, `days`). `days`가 없으면 매일. 토큰을 한 번만 돌려준다. 이미 내 양이 있으면 `ALREADY_JOINED` |
+| `PATCH /api/rooms/:code/me` | 이름, 목표, 요일 바꾸기 (`nickname`, `goal`, `days`). 보낸 것만 바꾸고, 바뀐 값과 `restingToday`를 준다. 이름이 겹치면 `NICKNAME_TAKEN` |
 | `POST /api/rooms/:code/me/checkin` | 오늘 했어요. 욕조에 넣고 "했어!"를 눌렀으면 `bath: true` |
-| `DELETE /api/rooms/:code/me/checkin` | 방금 한 인증 취소. 되돌아간 `state`를 준다 |
+| `DELETE /api/rooms/:code/me/checkin` | 방금 한 인증 취소. 되돌아간 `state`와 `restingToday`를 준다 |
 | `DELETE /api/rooms/:code/me` | 방에서 나가기 |
 | `POST /api/rooms/:code/me/return` | 쉬는 동안 같은 이름이 생겼을 때 새 이름으로 돌아오기 (`nickname`) |
 | `POST /api/rooms/:code/me/recovery` | 되찾기 링크에 넣을 내 토큰 |
@@ -164,14 +175,14 @@
 ### 방 보기
 - 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
 - 상태는 서버에서 계산해서 준다. 털 깎은 날은 `shorn`
-- 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 입은 옷(`wearing`: kind, color)
+- 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 하는 요일(`days`), 오늘이 쉬는 날인지(`restingToday`), 입은 옷(`wearing`: kind, color)
 - `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days)
 - `today`: 서버가 정한 오늘 날짜. `untilTomorrow`: 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다
 - `resting`: 쉬던 내 양이 아직 못 돌아왔으면 이름과 이유(`ROOM_FULL`, `NICKNAME_TAKEN`). 이때 `me`는 `null`이다. 쉬는 양으로 다른 요청을 하면 `RESTING`
 - 옷을 누가 떴는지는 옷장에서만 보여준다
 
 ### 내 방 목록
-- 방마다: 방 코드와 이름, 내 양의 이름과 상태, 입은 옷, 오늘 인증했는지, 빠진 날(`missedDays`)
+- 방마다: 방 코드와 이름, 내 양의 이름과 상태, 입은 옷, 오늘 인증했는지, 오늘이 쉬는 날인지(`restingToday`), 밀린 날(`missedDays`)
 - 나간 방은 빼고, 쉬는 양의 방은 넣는다
 - `last_seen_at`이 최근인 순서로 준다. 하루 한 번만 고치는 값이라, 같은 날의 순서는 화면이 이 기기에 적어둔 것(localStorage)으로 맞춘다
 

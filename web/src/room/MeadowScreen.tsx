@@ -10,6 +10,7 @@ import {
   type ApiError,
   type BadgeKey,
   type RoomView,
+  type SavedProfile,
   type Sheep,
   type SheepState,
 } from '../api';
@@ -30,6 +31,7 @@ import { PC, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
 import { AskSheet } from './AskSheet';
 import { CheckinButton } from './CheckinButton';
+import { countToday, isTogether } from './headText';
 import { InviteSheet, seatsLeft } from './InviteSheet';
 import { LeaveSheet } from './LeaveSheet';
 import { type MenuItem, MenuSheet } from './MenuSheet';
@@ -142,7 +144,9 @@ export function MeadowScreen(props: MeadowScreenProps) {
       }
       try {
         const { state } = await api.checkin(code);
-        change((now) => changeMine(now, { checkedInToday: true }));
+        change((now) =>
+          changeMine(now, { checkedInToday: true, restingToday: false }),
+        );
         startUndo();
         // 기다리지 않아야 축하하는 동안에도 취소하고 다시 누를 수 있다
         void celebrate(state);
@@ -163,7 +167,13 @@ export function MeadowScreen(props: MeadowScreenProps) {
       try {
         const { state } = await api.checkin(code, true);
         setBather({ ...mySheep, mine: true });
-        change((now) => changeMine(now, { state, checkedInToday: true }));
+        change((now) =>
+          changeMine(now, {
+            state,
+            checkedInToday: true,
+            restingToday: false,
+          }),
+        );
       } catch (cause) {
         onNotice(reasonOf(cause));
         void load();
@@ -235,7 +245,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   );
 
   const saved = useCallback(
-    (profile: { nickname: string; goal: string }) => {
+    (profile: SavedProfile) => {
       change((now) => changeMine(now, profile));
       setSheet(undefined);
       void load();
@@ -274,10 +284,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   );
 
   const idle = !covered && !sheet && !checkingIn && !cheering;
-  const allDone =
-    me !== null &&
-    view.sheep.length > 1 &&
-    view.sheep.every(({ checkedInToday }) => checkedInToday);
+  const allDone = me !== null && isTogether(countToday(view.sheep));
   const { partying, again } = useParty(code, stage, view.today, allDone, idle);
 
   const [undo, undoing] = useOnce(
@@ -285,11 +292,13 @@ export function MeadowScreen(props: MeadowScreenProps) {
       stopUndo();
       onNotice('');
       try {
-        const { state } = await api.undoCheckin(code);
+        const { state, restingToday } = await api.undoCheckin(code);
         cheers.current++;
         setCheering(false);
         again();
-        change((now) => changeMine(now, { state, checkedInToday: false }));
+        change((now) =>
+          changeMine(now, { state, restingToday, checkedInToday: false }),
+        );
         stage.takeBack();
       } catch (cause) {
         onNotice(reasonOf(cause));
@@ -354,7 +363,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   if (openSettings) {
     menu.push({
       name: '설정',
-      note: '이름, 목표, 되찾기 링크',
+      note: '이름, 목표, 요일, 되찾기 링크',
       onOpen: openSettings,
     });
   }
@@ -387,6 +396,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
         {me ? (
           <CheckinButton
             done={me.checkedInToday}
+            resting={mySheep?.restingToday ?? false}
             pending={checkingIn || undoing}
             undoable={undoable && me.checkedInToday}
             onCheckin={() => void checkin()}

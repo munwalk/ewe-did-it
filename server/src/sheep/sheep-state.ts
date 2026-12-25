@@ -2,12 +2,16 @@ import { type DateString, daysBetween } from './seoul-date.js';
 
 export type SheepState = 'fluffy' | 'dusty' | 'dirty' | 'sulky';
 
+/** 다음에 해야 하는 날(due_on)에서 며칠 밀렸는지. 안 밀렸으면 0 */
+export const getMissedDays = (dueOn: DateString, today: DateString): number =>
+  Math.max(0, daysBetween(dueOn, today));
+
 export function getSheepState(
-  cleanOn: DateString,
+  dueOn: DateString,
   today: DateString,
 ): SheepState {
-  const missedDays = daysBetween(cleanOn, today) - 1;
-  if (missedDays <= 0) return 'fluffy';
+  const missedDays = getMissedDays(dueOn, today);
+  if (missedDays === 0) return 'fluffy';
   if (missedDays <= 2) return 'dusty';
   if (missedDays <= 6) return 'dirty';
   return 'sulky';
@@ -17,9 +21,9 @@ export function getSheepState(
 export type SheepLook = SheepState | 'shorn';
 
 export function getSheepLook(
-  cleanOn: DateString,
+  dueOn: DateString,
   lastShearedOn: DateString | null,
   today: DateString,
 ): SheepLook {
-  return lastShearedOn === today ? 'shorn' : getSheepState(cleanOn, today);
+  return lastShearedOn === today ? 'shorn' : getSheepState(dueOn, today);
 }

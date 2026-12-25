@@ -359,20 +359,27 @@ h1 {
 
 .intro .card {
   flex: none;
+  /* 창이 길어도 위에 양이 보이게 한다. 키보드가 올라와서 짧으면 창을 먼저 보여준다 */
+  max-height: calc(100dvh - clamp(24px, 60dvh - 210px, 190px));
+  overflow-y: auto;
   margin-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
 .intro-art {
-  display: grid;
+  display: flex;
   flex: 1;
-  place-items: end center;
+  align-items: flex-end;
+  justify-content: center;
   width: 100%;
   min-height: 0;
+  container-type: size;
 }
 
 .new-sheep {
   position: relative;
-  width: min(300px, 48dvh);
+  flex: none;
+  /* 창이 길면 남은 자리에 맞춰 줄인다. 그림 위쪽 1/4은 비어 있다 */
+  width: min(300px, 48dvh, 130cqh);
   aspect-ratio: 1;
   transform-origin: 52% 80%;
   animation: breathe 3.2s ease-in-out infinite;
@@ -537,8 +544,12 @@ h1 {
 }
 
 .tag b,
-.tag span {
+.tag > span {
   display: inline-block;
+}
+
+.tag[data-short='true'] .tag-days {
+  display: none;
 }
 
 .bubble-place {
@@ -727,7 +738,7 @@ h1 {
 }
 
 /* 버튼 안에 있는 것처럼 보이지만 따로 눌린다 */
-.undo {
+.inside {
   position: absolute;
   top: 7px;
   right: 8px;
@@ -741,6 +752,11 @@ h1 {
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* 쉬는 날에 했을 때 */
+.inside.did {
+  color: var(--red);
 }
 
 /* 화면 낭독기만 읽는다 */
@@ -823,6 +839,11 @@ h1 {
 .button.primary {
   background: var(--red);
   color: #fff;
+}
+
+.button[data-resting='true'] {
+  background: var(--sand);
+  color: var(--brown);
 }
 
 .button.white {
@@ -983,6 +1004,49 @@ h1 {
 .field-note {
   margin: 8px 0 18px;
   font-size: 14px;
+}
+
+.settings-note {
+  margin-bottom: 0;
+}
+
+.day-picker {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.day-picker .tabs {
+  margin-top: 6px;
+}
+
+.day-picker .choice {
+  height: 46px;
+  border-radius: 23px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.day {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--sand);
+  color: var(--brown);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.day[aria-pressed='true'] {
+  background: var(--red);
+  color: #fff;
 }
 
 .recovery {

@@ -6,11 +6,21 @@ export interface Sheep {
   id: string;
   nickname: string;
   goal: string;
+  /** 하는 요일. 월=1부터 일=64까지 더한 값, 127이면 매일 */
+  days: number;
+  /** 오늘은 안 해도 되는 날. 서버가 계산한다 */
+  restingToday: boolean;
   state: SheepState;
   canWash: boolean;
   checkedInToday: boolean;
   wearing: Item[];
 }
+
+/** 양을 만들 때와 설정에서 정하는 것 */
+export type Profile = Pick<Sheep, 'nickname' | 'goal' | 'days'>;
+
+/** 설정을 저장한 뒤 바뀐 내 양 */
+export type SavedProfile = Profile & Pick<Sheep, 'restingToday'>;
 
 export interface RoomView {
   room: { code: string; name: string };
@@ -36,6 +46,7 @@ export interface MyRoom {
   state: SheepState;
   wearing: Item[];
   checkedInToday: boolean;
+  restingToday: boolean;
   missedDays: number;
 }
 
@@ -170,7 +181,7 @@ export const api = {
   getRoom: (code: string) => request<RoomView>('GET', room(code)),
 
   /** 토큰은 이 응답에서 딱 한 번만 온다. */
-  join: (code: string, input: { nickname: string; goal: string }) =>
+  join: (code: string, input: Profile) =>
     request<{ sheepId: string; token: string }>(
       'POST',
       `${room(code)}/sheep`,
@@ -184,7 +195,10 @@ export const api = {
     }),
 
   undoCheckin: (code: string) =>
-    request<{ state: SheepState }>('DELETE', `${room(code)}/me/checkin`),
+    request<{ state: SheepState; restingToday: boolean }>(
+      'DELETE',
+      `${room(code)}/me/checkin`,
+    ),
 
   /** 방에서 나간다. 되돌릴 수 없다 */
   leave: (code: string) => request<void>('DELETE', `${room(code)}/me`),
@@ -202,12 +216,8 @@ export const api = {
       `${room(code)}/sheep/${sheepId}/wash`,
     ),
 
-  updateMe: (code: string, input: { nickname?: string; goal?: string }) =>
-    request<{ nickname: string; goal: string }>(
-      'PATCH',
-      `${room(code)}/me`,
-      input,
-    ),
+  updateMe: (code: string, input: Partial<Profile>) =>
+    request<SavedProfile>('PATCH', `${room(code)}/me`, input),
 
   /** 내 양의 토큰. 어디에도 저장하지 않는다 */
   recovery: (code: string) =>

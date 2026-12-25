@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BADGE_KEYS } from '../badges/medal-rule.js';
 import { KNIT_COLORS, KNIT_KINDS } from '../sheep/knit-rule.js';
+import { EVERY_DAY } from '../sheep/schedule-rule.js';
 
 const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
 
@@ -28,22 +29,34 @@ export const createRoomSchema = z.object(
 );
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 
-export const joinSchema = z.object(
+const daysError = '요일을 하나는 골라 주세요';
+/** 하는 요일. 월=1부터 일=64까지 더한 값 */
+const days = z
+  .number({ error: daysError })
+  .int({ error: daysError })
+  .min(1, { error: daysError })
+  .max(EVERY_DAY, { error: daysError });
+
+const profileSchema = z.object(
   {
     nickname: text(10, '닉네임은 1~10자로 적어 주세요'),
     goal: text(7, '목표는 1~7자로 적어 주세요'),
   },
   { error },
 );
+/** 예전 화면은 요일을 안 보낸다. 그러면 매일이다 */
+export const joinSchema = profileSchema.extend({
+  days: days.default(EVERY_DAY),
+});
 export type JoinInput = z.infer<typeof joinSchema>;
 
-/** 보낸 것만 바꾼다 */
-export const updateMeSchema = joinSchema
+/** 보낸 것만 바꾼다. 요일을 안 보냈을 때 매일로 바뀌면 안 된다 */
+export const updateMeSchema = profileSchema
+  .extend({ days })
   .partial()
-  .refine(
-    ({ nickname, goal }) => nickname !== undefined || goal !== undefined,
-    { error },
-  );
+  .refine((input) => Object.values(input).some((it) => it !== undefined), {
+    error,
+  });
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 
 /** 쉬는 동안 같은 이름이 생겨서 이름만 새로 정할 때 */

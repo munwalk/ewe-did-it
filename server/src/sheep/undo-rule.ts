@@ -6,17 +6,17 @@ const UNDO_MS = 10_000;
 interface LastCheckin {
   doneAt: Date;
   bathed: boolean;
-  /** 누르기 전의 clean_on. 취소를 만들기 전의 기록에는 없다 */
-  prevCleanOn: DateString | null;
+  /** 누르기 전의 due_on. 취소를 만들기 전의 기록에는 없다 */
+  prevDueOn: DateString | null;
   lastShearedAt: Date | null;
 }
 
 export function canUndo(
-  { doneAt, bathed, prevCleanOn, lastShearedAt }: LastCheckin,
+  { doneAt, bathed, prevDueOn, lastShearedAt }: LastCheckin,
   now: Date,
 ): boolean {
   // 욕탕에서는 "오늘 할 일 했어?"로 이미 물어봤다
-  if (bathed || prevCleanOn === null) return false;
+  if (bathed || prevDueOn === null) return false;
   if (now.getTime() - doneAt.getTime() > UNDO_MS) return false;
   return lastShearedAt === null || lastShearedAt < doneAt;
 }

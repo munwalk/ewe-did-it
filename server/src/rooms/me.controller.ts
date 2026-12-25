@@ -17,6 +17,7 @@ import { BadgesService } from '../badges/badges.service.js';
 import { ApiException, type ApiErrorCode } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { KnitsService } from '../knits/knits.service.js';
+import { todayInSeoul } from '../sheep/seoul-date.js';
 import { getSheepLook } from '../sheep/sheep-state.js';
 import { SheepService } from '../sheep/sheep.service.js';
 import { PresenceService } from '../sheep/presence.service.js';
@@ -72,9 +73,14 @@ export class MeController {
     @Req() req: Request,
   ) {
     const me = await this.me(req, code);
-    const result = await this.sheep.updateProfile(me.id, input);
+    const result = await this.sheep.updateProfile(
+      me.id,
+      input,
+      this.clock.today(),
+    );
     if (!result.ok) throw new ApiException(result.reason);
-    return { nickname: result.nickname, goal: result.goal };
+    const { nickname, goal, days, restingToday } = result;
+    return { nickname, goal, days, restingToday };
   }
 
   /** 방에서 나간다. 쿠키와 되찾기 링크는 못 쓰게 된다 */
@@ -131,6 +137,7 @@ export class MeController {
       bath,
       this.clock.now(),
     );
+    // 방금 했으니 밀린 날이 없다
     return { state: getSheepLook(today, lastShearedOn, today) };
   }
 
@@ -138,14 +145,13 @@ export class MeController {
   @Delete('checkin')
   async undoCheckin(@Param('code') code: string, @Req() req: Request) {
     const me = await this.me(req, code);
-    const undone = await this.sheep.undoCheckin(me.id, this.clock.now());
+    const now = this.clock.now();
+    const today = todayInSeoul(now);
+    const undone = await this.sheep.undoCheckin(me.id, now, today);
     if (!undone) throw new ApiException('CANNOT_UNDO');
     return {
-      state: getSheepLook(
-        undone.cleanOn,
-        undone.lastShearedOn,
-        this.clock.today(),
-      ),
+      state: getSheepLook(undone.dueOn, undone.lastShearedOn, today),
+      restingToday: undone.restingToday,
     };
   }
 

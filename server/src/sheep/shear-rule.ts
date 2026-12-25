@@ -13,14 +13,14 @@ export type ShearRejection =
 
 /** 양 행을 잠근 뒤에 읽은 값이어야 한다. */
 export function checkShear(input: {
-  cleanOn: DateString;
+  dueOn: DateString;
   lastShearedOn: DateString | null;
   fur: number;
   today: DateString;
 }): { ok: true } | { ok: false; reason: ShearRejection } {
-  const { cleanOn, lastShearedOn, fur, today } = input;
+  const { dueOn, lastShearedOn, fur, today } = input;
   if (lastShearedOn === today) return { ok: false, reason: 'ALREADY_SHEARED' };
-  if (getSheepState(cleanOn, today) !== 'fluffy') {
+  if (getSheepState(dueOn, today) !== 'fluffy') {
     return { ok: false, reason: 'NOT_FLUFFY' };
   }
   if (fur < FUR_PER_SHEAR) return { ok: false, reason: 'NOT_ENOUGH_FUR' };

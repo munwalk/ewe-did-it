@@ -16,6 +16,8 @@ import { meadowImages, type SpritePose } from '../sheep/sprites';
 import type { Actor } from './flock';
 import { UNIT } from './geometry';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
+import { daysText } from '../room/days';
+import { useShortTags } from './useShortTags';
 import type { Move, Stage } from './stage';
 import { type ThingMenu, Things } from './Things';
 
@@ -134,6 +136,8 @@ export function Meadow(props: MeadowProps) {
     return () => document.removeEventListener('visibilitychange', watch);
   }, [stage, covered]);
 
+  const short = useShortTags(scene, stage, view, scale);
+
   const shown = stage.flock.actors.flatMap((actor) => {
     const one = view.sheep.find(({ id }) => id === actor.id);
     return one ? [{ actor, one }] : [];
@@ -178,6 +182,7 @@ export function Meadow(props: MeadowProps) {
           actor={actor}
           sheep={one}
           scale={scale}
+          short={short.has(one.id)}
         />
       ))}
       {stage.bits.map((bit) => (
@@ -223,6 +228,7 @@ function MeadowSheep(props: {
 }) {
   const { stage, info, actor, sheep, mine, scale, delay } = props;
   const { id, nickname, goal, state, wearing } = sheep;
+  const days = daysText(sheep.days);
   const { hand } = stage;
   const held = hand.held?.id === id ? hand.held : undefined;
   const petting = hand.petting?.id === id ? hand.petting : undefined;
@@ -281,7 +287,7 @@ function MeadowSheep(props: {
             type="button"
             className="sheep"
             data-held={held !== undefined}
-            aria-label={`${mine ? '내 양 ' : ''}${nickname}, ${goal}, ${info.states[state].label}`}
+            aria-label={`${mine ? '내 양 ' : ''}${nickname}, ${goal}, ${days ? `${days}, ` : ''}${info.states[state].label}`}
             onPointerDown={(event) => {
               if (event.button > 0) return;
               // 손가락이 양 밖으로 나가도 계속 받는다
@@ -323,14 +329,21 @@ function MeadowSheep(props: {
   );
 }
 
+/** 가운데에서 이 양까지 거리의 두 배를 빼면 양옆으로 남는 자리다 */
+export const roomAt = (x: number, scale: number) =>
+  `calc(var(--column) - ${Math.abs(x - 50) * 2 * UNIT.x * scale}px)`;
+
 /** 양 아래 글자와 말풍선. 모든 양보다 위에 있다 */
 function Caption(props: {
   stage: Stage;
   actor: Actor;
   sheep: Sheep;
   scale: number;
+  /** 다른 글자와 겹쳐서 요일을 뺀다 */
+  short: boolean;
 }) {
-  const { stage, actor, sheep, scale } = props;
+  const { stage, actor, sheep, scale, short } = props;
+  const days = daysText(sheep.days);
   const said = stage.says.get(sheep.id);
   const held = stage.hand.held?.id === sheep.id;
   const { x, size } = actor.shown;
@@ -339,18 +352,18 @@ function Caption(props: {
       {!held && (
         <p
           className="tag"
-          style={
-            {
-              // 가운데에서 이 양까지 거리의 두 배를 빼면 양옆으로 남는 자리다
-              '--room': `calc(var(--column) - ${Math.abs(x - 50) * 2 * UNIT.x * scale}px)`,
-            } as CSSProperties
-          }
+          data-id={sheep.id}
+          data-short={short}
+          style={{ '--room': roomAt(x, scale) } as CSSProperties}
         >
           <b>{sheep.nickname}</b>
           {stage.flock.mode === 'line' && (
             <>
               {' '}
-              <span>{sheep.goal}</span>
+              <span>
+                {sheep.goal}
+                {days && <span className="tag-days">, {days}</span>}
+              </span>
             </>
           )}
         </p>

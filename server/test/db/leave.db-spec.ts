@@ -55,6 +55,7 @@ describe('내 방 목록', () => {
         state: 'fluffy',
         wearing: [],
         checkedInToday: true,
+        restingToday: false,
         missedDays: 0,
       },
       {
@@ -64,6 +65,7 @@ describe('내 방 목록', () => {
         state: 'dirty',
         wearing: [],
         checkedInToday: false,
+        restingToday: false,
         missedDays: 4,
       },
     ]);
@@ -287,6 +289,7 @@ describe('친구 양 쉬게 하기', () => {
             goal: '운동',
             tokenHash: hashToken(`${i}-${n}`),
             cleanOn: toDbDate('2027-01-03'),
+            dueOn: toDbDate('2027-01-03'),
             restingAt,
           },
         });
@@ -327,7 +330,10 @@ describe('"오늘 했어요" 취소', () => {
     await checkin().expect(200);
     wait(9000);
     await checkin().expect(200);
-    expect((await undo().expect(200)).body).toEqual({ state: 'dirty' });
+    expect((await undo().expect(200)).body).toEqual({
+      state: 'dirty',
+      restingToday: false,
+    });
     const { body } = await get(`/rooms/${code}`, me.cookie);
     expect(body.me).toMatchObject({ checkedInToday: false, fur: 0 });
     expect(await prisma.checkin.count()).toBe(0);
@@ -341,7 +347,10 @@ describe('"오늘 했어요" 취소', () => {
     setNow('2027-01-03T14:59:58Z');
     await checkin().expect(200);
     wait(4000);
-    expect((await undo().expect(200)).body).toEqual({ state: 'dusty' });
+    expect((await undo().expect(200)).body).toEqual({
+      state: 'dusty',
+      restingToday: false,
+    });
     expect(await prisma.checkin.count()).toBe(0);
   });
 

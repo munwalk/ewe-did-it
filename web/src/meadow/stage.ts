@@ -126,15 +126,32 @@ export class Stage {
     }
   }
 
+  /** 모였을 때 양마다 설 자리 */
+  seats(): Map<string, Place> {
+    const { sheep = [], slots = [] } = this.input ?? {};
+    return new Map(sheep.map(({ id }, i) => [id, slots[i]]));
+  }
+
   /** 들판에 들어왔을 때. 모여 있다가 잠시 뒤에 놀기 시작한다 */
   enter() {
     const me = this.input?.myId;
+    // 앞의 말이 끝난 다음에 말한다
+    let at = 700;
     if (me && !heldBefore()) {
-      this.after(700, () => this.say(me, '나 꾹 눌러봐', 2600));
+      this.after(at, () => this.say(me, '나 꾹 눌러봐', 2600));
+      at += 2700;
+    }
+    const resting = () =>
+      this.input?.sheep.some((one) => one.id === me && one.restingToday);
+    if (me && resting()) {
+      this.after(at, () => {
+        if (resting()) this.say(me, '오늘은 쉬는 날~', 2600);
+      });
+      at += 2700;
     }
     const alone = () => me !== undefined && this.input?.sheep.length === 1;
     if (alone()) {
-      this.after(4000, () => {
+      this.after(Math.max(4000, at), () => {
         if (alone()) this.say(me!, '친구들은 언제 와?', 3000);
       });
     }
@@ -251,12 +268,14 @@ export class Stage {
   /** 모두 오늘 할 일을 했다. 차례로 폴짝, 그리고 두 번 더 */
   party() {
     const flock = this.input?.sheep ?? [];
+    // 쉬는 양은 같이 뛰기만 한다
+    const did = flock.filter(({ restingToday }) => !restingToday);
     flock.forEach(({ id }, i) => {
       this.after(i * 130, () => {
         this.move(id, 'hop');
         this.scatterWool(id);
-        if (i === 0) this.say(id, '다 했다!', 2600);
-        else if (i === flock.length - 1) this.say(id, '우리 최고!', 2600);
+        if (id === did[0]?.id) this.say(id, '다 했다!', 2600);
+        else if (id === did.at(-1)?.id) this.say(id, '우리 최고!', 2600);
       });
       this.after(900 + i * 130, () => this.move(id, 'hop'));
       this.after(1800, () => this.move(id, 'hop'));

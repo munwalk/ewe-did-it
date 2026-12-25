@@ -1,3 +1,4 @@
+import { EVERY_DAY } from './schedule-rule.js';
 import { addDays } from './seoul-date.js';
 import { getSheepState } from './sheep-state.js';
 import { checkWash } from './wash-rule.js';
@@ -5,12 +6,13 @@ import { checkWash } from './wash-rule.js';
 const today = '2027-01-03';
 const washer = { id: 'washer', roomId: 'room' };
 
-/** 빠진 날이 missedDays일이고 씻긴 적 없는, 같은 방 친구의 양 */
+/** 밀린 날이 missedDays일이고 씻긴 적 없는, 같은 방 친구의 양 */
 function friendSheep(missedDays: number) {
   return {
     id: 'friend',
     roomId: 'room',
-    cleanOn: addDays(today, -missedDays - 1),
+    dueOn: addDays(today, -missedDays),
+    days: EVERY_DAY,
     lastCheckinOn: null as string | null,
     lastWashedOn: null as string | null,
   };
@@ -18,22 +20,22 @@ function friendSheep(missedDays: number) {
 
 describe('checkWash', () => {
   it.each([
-    ['먼지', 1, '2027-01-02', 'fluffy'],
-    ['먼지', 2, '2027-01-02', 'fluffy'],
-    ['꼬질', 3, '2027-01-01', 'dusty'],
-    ['꼬질', 6, '2027-01-01', 'dusty'],
-    ['삐짐', 7, '2026-12-30', 'dirty'],
-    ['삐짐', 30, '2026-12-30', 'dirty'],
+    ['먼지', 1, '2027-01-03', 'fluffy'],
+    ['먼지', 2, '2027-01-03', 'fluffy'],
+    ['꼬질', 3, '2027-01-02', 'dusty'],
+    ['꼬질', 6, '2027-01-02', 'dusty'],
+    ['삐짐', 7, '2026-12-31', 'dirty'],
+    ['삐짐', 30, '2026-12-31', 'dirty'],
   ])(
-    '%s(빠진 날 %i일)을 씻기면 clean_on이 %s, 상태는 %s',
-    (_label, missedDays, cleanOn, stateAfter) => {
+    '%s(밀린 날 %i일)을 씻기면 due_on이 %s, 상태는 %s',
+    (_label, missedDays, dueOn, stateAfter) => {
       const result = checkWash({
         washer,
         target: friendSheep(missedDays),
         today,
       });
-      expect(result).toEqual({ ok: true, cleanOn });
-      expect(getSheepState(cleanOn, today)).toBe(stateAfter);
+      expect(result).toEqual({ ok: true, dueOn });
+      expect(getSheepState(dueOn, today)).toBe(stateAfter);
     },
   );
 
@@ -53,7 +55,7 @@ describe('checkWash', () => {
     });
   });
 
-  it.each([-1, 0])('뽀송한 양(빠진 날 %i일)은 씻길 수 없다', (missedDays) => {
+  it.each([-1, 0])('뽀송한 양(밀린 날 %i일)은 씻길 수 없다', (missedDays) => {
     const target = friendSheep(missedDays);
     expect(checkWash({ washer, target, today })).toEqual({
       ok: false,
@@ -75,7 +77,7 @@ describe('checkWash', () => {
     };
     expect(checkWash({ washer, target, today })).toEqual(
       ok
-        ? { ok: true, cleanOn: '2026-12-30' }
+        ? { ok: true, dueOn: '2026-12-31' }
         : { ok: false, reason: 'ALREADY_WASHED' },
     );
   });

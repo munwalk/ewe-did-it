@@ -152,7 +152,7 @@ export class RoomsController {
         const last = await this.sheep.lastWash(targetId);
         throw new ApiException('ALREADY_WASHED', undefined, {
           washedBy: last?.washedBy,
-          state: last && getSheepState(last.cleanOn, today),
+          state: last && getSheepState(last.dueOn, today),
         });
       }
       // 다른 방에 있는 양인지는 알려주지 않는다
@@ -160,7 +160,7 @@ export class RoomsController {
         result.reason === 'OTHER_ROOM' ? 'SHEEP_NOT_FOUND' : result.reason,
       );
     }
-    return { state: getSheepState(result.cleanOn, today) };
+    return { state: getSheepState(result.dueOn, today) };
   }
 
   /** 오래 안 온 친구의 양을 쉬게 한다. 주인이 오면 저절로 돌아온다 */

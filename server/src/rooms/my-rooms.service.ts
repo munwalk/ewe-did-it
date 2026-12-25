@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type DateString, daysBetween } from '../sheep/seoul-date.js';
-import { getSheepLook } from '../sheep/sheep-state.js';
+import { isRestingToday } from '../sheep/schedule-rule.js';
+import type { DateString } from '../sheep/seoul-date.js';
+import { getMissedDays, getSheepLook } from '../sheep/sheep-state.js';
 import { hashToken } from '../sheep/token.js';
 
 /** 첫 화면에서 보여줄, 이 기기에 내 양이 있는 방 */
@@ -21,7 +22,8 @@ export class MyRoomsService {
       select: {
         tokenHash: true,
         nickname: true,
-        cleanOn: true,
+        dueOn: true,
+        days: true,
         room: { select: { code: true, name: true } },
         checkins: { where: { doneOn: toDbDate(today) }, select: { id: true } },
         shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
@@ -31,18 +33,23 @@ export class MyRoomsService {
     return mine
       .filter(({ tokenHash, room }) => codes.get(tokenHash) === room.code)
       .map(({ nickname, room, checkins, shears: [shear], knits, ...sheep }) => {
-        const cleanOn = fromDbDate(sheep.cleanOn);
+        const dueOn = fromDbDate(sheep.dueOn);
+        const checkedInToday = checkins.length > 0;
         return {
           ...room,
           nickname,
           state: getSheepLook(
-            cleanOn,
+            dueOn,
             shear ? fromDbDate(shear.shearedOn) : null,
             today,
           ),
           wearing: knits,
-          checkedInToday: checkins.length > 0,
-          missedDays: Math.max(0, daysBetween(cleanOn, today) - 1),
+          checkedInToday,
+          restingToday: isRestingToday(
+            { dueOn, days: sheep.days, checkedInToday },
+            today,
+          ),
+          missedDays: getMissedDays(dueOn, today),
         };
       });
   }

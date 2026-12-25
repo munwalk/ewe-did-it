@@ -10,6 +10,13 @@ import {
   type Tx,
 } from '../prisma/transaction.js';
 import { ACTIVE, MAX_SHEEP_PER_ROOM } from './active.js';
+import {
+  type Days,
+  dueAfterChange,
+  dueAfterCheckin,
+  EVERY_DAY,
+  isRestingToday,
+} from './schedule-rule.js';
 import type { DateString } from './seoul-date.js';
 import { getSheepState } from './sheep-state.js';
 import { createToken, hashToken } from './token.js';
@@ -21,19 +28,23 @@ export type JoinResult =
   | { ok: false; reason: 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'NICKNAME_TAKEN' };
 
 export type UpdateProfileResult =
-  | { ok: true; nickname: string; goal: string }
+  | {
+      ok: true;
+      nickname: string;
+      goal: string;
+      days: Days;
+      restingToday: boolean;
+    }
   | { ok: false; reason: 'NICKNAME_TAKEN' };
 
 export type WashSheepResult =
-  | { ok: true; cleanOn: DateString }
+  | { ok: true; dueOn: DateString }
   | {
       ok: false;
       reason: WashRejection | 'SHEEP_NOT_FOUND';
     };
 
-/**
- * 이름과 목표 바꾸기 말고는 모두 행을 먼저 잠그고, 잠근 다음에 상태를 읽는다.
- */
+/** 모두 행을 먼저 잠그고, 잠근 다음에 상태를 읽는다. */
 @Injectable()
 export class SheepService {
   constructor(private readonly prisma: PrismaService) {}
@@ -41,7 +52,11 @@ export class SheepService {
   /** 토큰 원문은 여기서 한 번만 돌려준다. */
   async join(
     roomId: string,
-    { nickname, goal }: { nickname: string; goal: string },
+    {
+      nickname,
+      goal,
+      days = EVERY_DAY,
+    }: { nickname: string; goal: string; days?: Days },
     today: DateString,
     now = new Date(),
   ): Promise<JoinResult> {
@@ -60,6 +75,9 @@ export class SheepService {
           nickname,
           goal,
           tokenHash: hashToken(token),
+          days,
+          dueOn: toDbDate(dueAfterCheckin(today, days)),
+          // 이제 계산에 쓰지 않는 칸이다. 비워둘 수 없어서 입장한 날을 적는다
           cleanOn: toDbDate(today),
           lastSeenAt: now,
         },
@@ -83,27 +101,28 @@ export class SheepService {
   ): Promise<{ lastShearedOn: DateString | null }> {
     return this.transaction(async (tx) => {
       await lockSheep(tx, sheepId);
-      const { cleanOn, shears } = await tx.sheep.findUniqueOrThrow({
+      const { dueOn, days, shears } = await tx.sheep.findUniqueOrThrow({
         where: { id: sheepId },
         select: {
-          cleanOn: true,
+          dueOn: true,
+          days: true,
           shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
         },
       });
-      const isDirty = getSheepState(fromDbDate(cleanOn), today) !== 'fluffy';
+      const isDirty = getSheepState(fromDbDate(dueOn), today) !== 'fluffy';
       await tx.checkin.createMany({
         data: {
           sheepId,
           doneOn: toDbDate(today),
           bathed: bath && isDirty,
-          prevCleanOn: cleanOn,
+          prevDueOn: dueOn,
           createdAt: now,
         },
         skipDuplicates: true,
       });
       await tx.sheep.update({
         where: { id: sheepId },
-        data: { cleanOn: toDbDate(today) },
+        data: { dueOn: toDbDate(dueAfterCheckin(today, days)) },
       });
       const shear = shears.at(0);
       return { lastShearedOn: shear ? fromDbDate(shear.shearedOn) : null };
@@ -117,29 +136,33 @@ export class SheepService {
   async undoCheckin(
     sheepId: string,
     now: Date,
+    today: DateString,
   ): Promise<{
-    cleanOn: DateString;
+    dueOn: DateString;
+    restingToday: boolean;
     lastShearedOn: DateString | null;
   } | null> {
     return this.transaction(async (tx) => {
       await lockSheep(tx, sheepId);
       const {
+        days,
         checkins: [checkin],
         shears: [shear],
       } = await tx.sheep.findUniqueOrThrow({
         where: { id: sheepId },
         select: {
+          days: true,
           checkins: { orderBy: { doneOn: 'desc' }, take: 1 },
           shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
         },
       });
-      if (!checkin?.prevCleanOn) return null;
-      const cleanOn = fromDbDate(checkin.prevCleanOn);
+      if (!checkin?.prevDueOn) return null;
+      const dueOn = fromDbDate(checkin.prevDueOn);
       const undoable = canUndo(
         {
           doneAt: checkin.createdAt,
           bathed: checkin.bathed,
-          prevCleanOn: cleanOn,
+          prevDueOn: dueOn,
           lastShearedAt: shear?.createdAt ?? null,
         },
         now,
@@ -148,27 +171,58 @@ export class SheepService {
       await tx.checkin.delete({ where: { id: checkin.id } });
       await tx.sheep.update({
         where: { id: sheepId },
-        data: { cleanOn: checkin.prevCleanOn },
+        data: { dueOn: checkin.prevDueOn },
       });
       return {
-        cleanOn,
+        dueOn,
+        restingToday: isRestingToday(
+          { dueOn, days, checkedInToday: false },
+          today,
+        ),
         lastShearedOn: shear ? fromDbDate(shear.shearedOn) : null,
       };
     });
   }
 
-  /** 보낸 것만 바꾼다. 인증 기록은 양에 달려 있어서 그대로 남는다. */
+  /**
+   * 보낸 것만 바꾼다. 인증 기록은 양에 달려 있어서 그대로 남는다.
+   * 요일이 정말 바뀌었을 때만 due_on을 새로 정한다.
+   */
   async updateProfile(
     sheepId: string,
-    { nickname, goal }: { nickname?: string; goal?: string },
+    { nickname, goal, days }: { nickname?: string; goal?: string; days?: Days },
+    today: DateString,
   ): Promise<UpdateProfileResult> {
     try {
-      const sheep = await this.prisma.sheep.update({
-        where: { id: sheepId },
-        data: { nickname, goal },
-        select: { nickname: true, goal: true },
+      return await this.transaction(async (tx) => {
+        await lockSheep(tx, sheepId);
+        const before = await tx.sheep.findUniqueOrThrow({
+          where: { id: sheepId },
+          select: {
+            dueOn: true,
+            days: true,
+            checkins: { where: { doneOn: toDbDate(today) }, take: 1 },
+          },
+        });
+        const checkedInToday = before.checkins.length > 0;
+        let dueOn = fromDbDate(before.dueOn);
+        if (days !== undefined && days !== before.days) {
+          dueOn = dueAfterChange({ dueOn, checkedInToday }, days, today);
+        }
+        const sheep = await tx.sheep.update({
+          where: { id: sheepId },
+          data: { nickname, goal, days, dueOn: toDbDate(dueOn) },
+          select: { nickname: true, goal: true, days: true },
+        });
+        return {
+          ok: true,
+          ...sheep,
+          restingToday: isRestingToday(
+            { dueOn, days: sheep.days, checkedInToday },
+            today,
+          ),
+        };
       });
-      return { ok: true, ...sheep };
     } catch (error) {
       // 이름은 방 안에서 겹칠 수 없다. (room_id, nickname) 유니크 제약이 막는다
       if (isUniqueError(error)) return { ok: false, reason: 'NICKNAME_TAKEN' };
@@ -208,18 +262,18 @@ export class SheepService {
 
       await tx.sheep.update({
         where: { id: targetId },
-        data: { cleanOn: toDbDate(result.cleanOn) },
+        data: { dueOn: toDbDate(result.dueOn) },
       });
       return result;
     });
   }
 
-  /** 친구가 먼저 씻겼을 때 누가 씻겼는지와 지금 clean_on */
+  /** 친구가 먼저 씻겼을 때 누가 씻겼는지와 지금 due_on */
   async lastWash(sheepId: string) {
     const sheep = await this.prisma.sheep.findUnique({
       where: { id: sheepId },
       select: {
-        cleanOn: true,
+        dueOn: true,
         washes: {
           orderBy: { washedOn: 'desc' },
           take: 1,
@@ -229,7 +283,7 @@ export class SheepService {
     });
     const wash = sheep?.washes.at(0);
     return wash
-      ? { washedBy: wash.washer, cleanOn: fromDbDate(sheep!.cleanOn) }
+      ? { washedBy: wash.washer, dueOn: fromDbDate(sheep!.dueOn) }
       : null;
   }
 
@@ -240,7 +294,8 @@ export class SheepService {
 
 /** 씻길 수 있는지 볼 때 필요한 것. 마지막 인증과 마지막 씻김만 읽는다. */
 export const washFactsSelect = {
-  cleanOn: true,
+  dueOn: true,
+  days: true,
   checkins: {
     orderBy: { doneOn: 'desc' },
     take: 1,
@@ -254,12 +309,14 @@ export const washFactsSelect = {
 } as const satisfies Prisma.SheepSelect;
 
 export function washFacts({
-  cleanOn,
+  dueOn,
+  days,
   checkins: [checkin],
   washes: [wash],
 }: Prisma.SheepGetPayload<{ select: typeof washFactsSelect }>) {
   return {
-    cleanOn: fromDbDate(cleanOn),
+    dueOn: fromDbDate(dueOn),
+    days,
     lastCheckinOn: checkin ? fromDbDate(checkin.doneOn) : null,
     lastWashedOn: wash ? fromDbDate(wash.washedOn) : null,
   };

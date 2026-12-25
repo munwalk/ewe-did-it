@@ -8,14 +8,19 @@ const { Client } = createRequire(
   new URL('../../server/package.json', import.meta.url),
 )('pg');
 
-/** 빠진 날. 상태가 골고루 나오게 한다 */
+/** 밀린 날. 상태가 골고루 나오게 한다 */
 const MISSED_DAYS = [0, 1, 4, 0, 9];
 
 /**
  * 입장 횟수 제한을 쓰지 않도록 DB에 바로 넣는다.
  * mine번째로 입장한 양의 토큰을 돌려준다.
  */
-export async function seedRoom(count: number, long = false, mine = 0) {
+export async function seedRoom(
+  count: number,
+  long = false,
+  mine = 0,
+  days = 127,
+) {
   const code = randomBytes(6).toString('hex');
   const token = randomBytes(32).toString('base64url');
   const db = new Client({ connectionString: TEST_DATABASE_URL });
@@ -30,9 +35,9 @@ export async function seedRoom(count: number, long = false, mine = 0) {
     );
     for (let i = 0; i < count; i++) {
       await db.query(
-        `INSERT INTO sheep (room_id, nickname, goal, token_hash, clean_on, created_at)
-         VALUES ($1, $2, $3, $4,
-           (now() AT TIME ZONE 'Asia/Seoul')::date - $5::int, now() + $6 * interval '1 second')`,
+        `INSERT INTO sheep (room_id, nickname, goal, token_hash, clean_on, due_on, days, created_at)
+         VALUES ($1, $2, $3, $4, current_date,
+           (now() AT TIME ZONE 'Asia/Seoul')::date - $5::int, $7, now() + $6 * interval '1 second')`,
         [
           rows[0].id,
           long
@@ -42,8 +47,9 @@ export async function seedRoom(count: number, long = false, mine = 0) {
           createHash('sha256')
             .update(i === mine ? token : randomBytes(32))
             .digest('hex'),
-          MISSED_DAYS[i % MISSED_DAYS.length] + 1,
+          MISSED_DAYS[i % MISSED_DAYS.length],
           i,
+          days,
         ],
       );
     }
@@ -75,8 +81,8 @@ export async function addSheep(code: string) {
   await db.connect();
   try {
     await db.query(
-      `INSERT INTO sheep (room_id, nickname, goal, token_hash, clean_on, created_at)
-       SELECT id, '새양', '운동', $2, (now() AT TIME ZONE 'Asia/Seoul')::date,
+      `INSERT INTO sheep (room_id, nickname, goal, token_hash, clean_on, due_on, created_at)
+       SELECT id, '새양', '운동', $2, current_date, (now() AT TIME ZONE 'Asia/Seoul')::date + 1,
          now() + interval '1 minute'
        FROM rooms WHERE code = $1`,
       [code, randomBytes(32).toString('hex')],
@@ -152,6 +158,6 @@ export async function washFirst(code: string, dirty: string, washer: string) {
   await changeSheep(
     code,
     dirty,
-    "clean_on = (now() AT TIME ZONE 'Asia/Seoul')::date - 2",
+    "due_on = (now() AT TIME ZONE 'Asia/Seoul')::date - 1",
   );
 }

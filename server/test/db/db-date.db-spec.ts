@@ -23,6 +23,7 @@ it.each(['2026-12-31', '2027-01-01', '2028-02-29'])(
         goal: '운동',
         tokenHash: 'hash',
         cleanOn: toDbDate(date),
+        dueOn: toDbDate(date),
       },
     });
 

@@ -32,14 +32,14 @@ export class KnitsService {
       const sheep = await tx.sheep.findUniqueOrThrow({
         where: { id: sheepId },
         select: {
-          cleanOn: true,
+          dueOn: true,
           shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
           _count: { select: { checkins: true, shears: true } },
         },
       });
       const last = sheep.shears.at(0);
       const result = checkShear({
-        cleanOn: fromDbDate(sheep.cleanOn),
+        dueOn: fromDbDate(sheep.dueOn),
         lastShearedOn: last ? fromDbDate(last.shearedOn) : null,
         fur: getFur(sheep._count.checkins, sheep._count.shears),
         today,

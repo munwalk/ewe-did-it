@@ -21,6 +21,8 @@ const sheep = (n: number): Sheep => ({
   id: `sheep-${n}`,
   nickname: `양${n}`,
   goal: `목표${n}`,
+  days: 127,
+  restingToday: false,
   state: 'fluffy',
   canWash: false,
   checkedInToday: false,
@@ -500,7 +502,12 @@ it('설정에서 이름과 목표를 바꾸고 되찾기 링크를 복사한다'
   replies['/me/recovery'] = () => json({ token: TOKEN });
   replies['PATCH /api/rooms/' + CODE + '/me'] = () => {
     view.sheep[0].nickname = '선장';
-    return json({ nickname: '선장', goal: '목표0' });
+    return json({
+      nickname: '선장',
+      goal: '목표0',
+      days: 127,
+      restingToday: false,
+    });
   };
   open(`/r/${CODE}`);
   await user.click(await button('메뉴'));
@@ -747,6 +754,7 @@ const mine = (code: string, name: string): MyRoom => ({
   state: 'fluffy',
   wearing: [],
   checkedInToday: false,
+  restingToday: false,
   missedDays: 0,
 });
 
@@ -966,3 +974,117 @@ it('친구가 먼저 씻겼으면 누군지 알려주고 서버에 있는 상태
   await userEvent.click(await button('들판으로 돌아가기'));
   expect(await screen.findByText('지은이가 씻겨줬어!')).toBeTruthy();
 });
+
+const day = (name: string) => screen.getByRole('button', { name });
+const pressed = (name: string) => day(name).getAttribute('aria-pressed');
+
+it('양을 만들 때 요일을 고른다. 다 고르면 매일이 되고, 하나는 꼭 남는다', async () => {
+  const user = userEvent.setup();
+  replies['/sheep'] = () => json({ sheepId: 'sheep-2', token: TOKEN }, 201);
+  open(`/r/${CODE}`);
+  await user.type(await screen.findByLabelText(/이름/), '도요');
+  await user.type(screen.getByLabelText(/^목표/), '헬스');
+  expect(pressed('매일')).toBe('true');
+  expect(screen.getByText('하루라도 안 하면 양에 먼지가 묻어요')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '월요일' })).toBeNull();
+
+  await user.click(day('요일 고르기'));
+  expect(screen.getByText('쉬는 날에는 안 해도 양이 깨끗해요')).toBeTruthy();
+  expect(
+    ['월', '화', '수', '목', '금', '토', '일'].map((d) => pressed(`${d}요일`)),
+  ).toEqual(['true', 'false', 'true', 'false', 'true', 'false', 'false']);
+  for (const d of ['화', '목', '토', '일']) await user.click(day(`${d}요일`));
+  expect(pressed('매일')).toBe('true');
+  expect(document.activeElement).toBe(day('매일'));
+  expect(screen.queryByRole('button', { name: '월요일' })).toBeNull();
+
+  await user.click(day('요일 고르기'));
+  for (const d of ['월', '수', '금']) await user.click(day(`${d}요일`));
+  expect(pressed('금요일')).toBe('true');
+  await user.click(day('토요일'));
+  await user.click(day('양 데려오기'));
+  await waitFor(() => expect(posts('/sheep')).toHaveLength(1));
+  expect(posts('/sheep')[0].body).toEqual({
+    nickname: '도요',
+    goal: '헬스',
+    days: 16 + 32,
+  });
+});
+
+it('설정에서 요일만 바꿔도 저장하고, 바로 보인다', async () => {
+  const user = userEvent.setup();
+  room(2, 0);
+  replies['PATCH /api/rooms/' + CODE + '/me'] = () => {
+    Object.assign(view.sheep[0], { days: 21, restingToday: true });
+    const { nickname, goal, days, restingToday } = view.sheep[0];
+    return json({ nickname, goal, days, restingToday });
+  };
+  open(`/r/${CODE}`);
+  await user.click(await button('메뉴'));
+  await user.click(await button(/^설정/));
+  await user.click(await button('요일 고르기'));
+  await user.click(await button('저장'));
+  expect(await button('오늘은 쉬는 날')).toBeTruthy();
+  expect(await button(/^내 양 양0, 목표0, 월수금/)).toBeTruthy();
+  expect(posts('/me').at(-1)?.body).toMatchObject({ days: 21 });
+});
+
+function restingMe() {
+  room(3, 0);
+  Object.assign(view.sheep[0], { days: 21, restingToday: true });
+  view.sheep[1].checkedInToday = true;
+  const mine = (did: boolean) => {
+    view.sheep[0].checkedInToday = did;
+    view.sheep[0].restingToday = !did;
+    view.me!.checkedInToday = did;
+  };
+  replies['POST /api/rooms/' + CODE + '/me/checkin'] = () => {
+    mine(true);
+    return json({ state: 'fluffy' });
+  };
+  replies['DELETE /api/rooms/' + CODE + '/me/checkin'] = () => {
+    mine(false);
+    return json({ state: 'fluffy', restingToday: true });
+  };
+}
+
+it('쉬는 날에는 큰 버튼을 눌러도 아무 일이 없고, "했어요"는 취소할 수 있다', async () => {
+  const user = userEvent.setup();
+  restingMe();
+  open(`/r/${CODE}`);
+  await user.click(await button('오늘은 쉬는 날'));
+  expect(posts('/me/checkin')).toHaveLength(0);
+  expect(await screen.findByText('오늘은 쉬는 날~', {}, popup)).toBeTruthy();
+  expect(
+    screen.getByText('세 명 중 한 명 했어요. 한 명은 쉬는 날'),
+  ).toBeTruthy();
+
+  day('쉬는 날이지만 했어요').focus();
+  await user.keyboard('{Enter}');
+  expect(document.activeElement).toBe(await button('오늘은 끝!'));
+  // 같은 자리를 두 번 눌러도 취소되지 않는다
+  await user.click(await button('오늘 했어요 취소'));
+  expect(posts('/me/checkin')).toHaveLength(1);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  await user.click(await button('오늘 했어요 취소'));
+  expect(await button('오늘은 쉬는 날')).toBeTruthy();
+  expect(posts('/me/checkin')).toHaveLength(2);
+}, 10_000);
+
+it('쉬는 친구를 뺀 나머지가 다 하면 축하한다. 모두 쉬면 하지 않는다', async () => {
+  room(3, 0, true);
+  view.sheep[0].checkedInToday = true;
+  view.sheep[1].checkedInToday = true;
+  view.sheep[2].restingToday = true;
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('다 했다!', {}, popup)).toBeTruthy();
+
+  cleanup();
+  localStorage.removeItem(`ewe:party:${CODE}`);
+  room(3, 0);
+  for (const one of view.sheep) one.restingToday = true;
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('오늘은 다 같이 쉬는 날')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  expect(screen.queryByText('다 했다!')).toBeNull();
+}, 10_000);

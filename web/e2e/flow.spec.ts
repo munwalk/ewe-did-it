@@ -15,7 +15,7 @@ async function openHut(page: Page) {
 
 async function join(page: Page) {
   await page.getByLabel('이름').fill('선장');
-  await page.getByLabel('매일 할 목표').fill('운동');
+  await page.getByLabel('목표').fill('운동');
   await page.getByRole('button', { name: '양 데려오기' }).dblclick();
   await expect(
     page.getByRole('heading', { name: '내 양이 생겼어요' }),

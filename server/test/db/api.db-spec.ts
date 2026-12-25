@@ -58,6 +58,8 @@ describe('방', () => {
           state: 'dirty',
           canWash: false,
           checkedInToday: false,
+          days: 127,
+          restingToday: false,
           wearing: [],
         },
       ],
@@ -114,7 +116,7 @@ describe('방', () => {
       return [body.me.checkedInToday, body.sheep[0].state];
     };
 
-    // 입장한 날은 clean_on이 오늘이어도 인증한 것이 아니다
+    // 입장한 날은 due_on이 내일이어도 인증한 것이 아니다
     expect(await view()).toEqual([false, 'fluffy']);
     await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
     setNow('2027-01-03T14:59:59Z');
@@ -190,6 +192,7 @@ describe('입장', () => {
         goal: '운동',
         tokenHash: `old-${i}`,
         cleanOn: toDbDate('2027-01-01'),
+        dueOn: toDbDate('2027-01-01'),
       })),
     });
 
@@ -361,7 +364,12 @@ describe('이름과 목표 바꾸기', () => {
       me.cookie,
     ).expect(200);
 
-    expect(res.body).toEqual({ nickname: '새이름', goal: '책 읽기' });
+    expect(res.body).toEqual({
+      nickname: '새이름',
+      goal: '책 읽기',
+      days: 127,
+      restingToday: false,
+    });
     const after = await get(`/rooms/${code}`, me.cookie).expect(200);
     expect(after.body).toEqual({
       ...before.body,
@@ -374,13 +382,23 @@ describe('이름과 목표 바꾸기', () => {
     const code = await createRoom();
     const me = await join(code, '나');
     const goal = await patch(`/rooms/${code}/me`, { goal: '독서' }, me.cookie);
-    expect(goal.body).toEqual({ nickname: '나', goal: '독서' });
+    expect(goal.body).toEqual({
+      nickname: '나',
+      goal: '독서',
+      days: 127,
+      restingToday: false,
+    });
     const name = await patch(
       `/rooms/${code}/me`,
       { nickname: '너' },
       me.cookie,
     );
-    expect(name.body).toEqual({ nickname: '너', goal: '독서' });
+    expect(name.body).toEqual({
+      nickname: '너',
+      goal: '독서',
+      days: 127,
+      restingToday: false,
+    });
   });
 
   it('같은 방 친구의 이름은 못 쓰고, 지금 내 이름은 그대로 보내도 된다', async () => {
@@ -398,7 +416,12 @@ describe('이름과 목표 바꾸기', () => {
       { nickname: '나', goal: '독서' },
       me.cookie,
     ).expect(200);
-    expect(same.body).toEqual({ nickname: '나', goal: '독서' });
+    expect(same.body).toEqual({
+      nickname: '나',
+      goal: '독서',
+      days: 127,
+      restingToday: false,
+    });
   });
 
   it('빈 요청이나 긴 목표는 받지 않는다', async () => {

@@ -5,6 +5,8 @@ import { SheepSprite } from '../sheep/SheepSprite';
 import { Intro } from '../ui/Intro';
 import { TextField } from '../ui/TextField';
 import { useOnce } from '../ui/useOnce';
+import { dayNote, DayPicker } from './DayPicker';
+import { EVERY_DAY } from './days';
 
 interface JoinScreenProps {
   code: string;
@@ -19,6 +21,7 @@ export function JoinScreen(props: JoinScreenProps) {
   const { code, info, onJoined, onOutdated, onLook } = props;
   const [nickname, setNickname] = useState('');
   const [goal, setGoal] = useState('');
+  const [days, setDays] = useState(EVERY_DAY);
   const [error, setError] = useState('');
   const [showHelp, setShowHelp] = useState(false);
 
@@ -26,7 +29,7 @@ export function JoinScreen(props: JoinScreenProps) {
     useCallback(async () => {
       setError('');
       try {
-        const { token } = await api.join(code, { nickname, goal });
+        const { token } = await api.join(code, { nickname, goal, days });
         onJoined(token, nickname.trim());
         return 'done';
       } catch (cause) {
@@ -34,7 +37,7 @@ export function JoinScreen(props: JoinScreenProps) {
         setError(message);
         if (reason === 'ROOM_FULL' || reason === 'ALREADY_JOINED') onOutdated();
       }
-    }, [code, nickname, goal, onJoined, onOutdated]),
+    }, [code, nickname, goal, days, onJoined, onOutdated]),
   );
 
   const submit = (event: FormEvent) => {
@@ -56,14 +59,15 @@ export function JoinScreen(props: JoinScreenProps) {
           placeholder="지은"
         />
         <TextField
-          label="매일 할 목표"
+          label="목표"
           max={7}
           value={goal}
           onChange={setGoal}
           placeholder="책 10쪽"
         />
+        <DayPicker days={days} onChange={setDays} />
         <p className="field-note" role="alert" data-error={error !== ''}>
-          {error || '안 하면 이 양이 꼬질꼬질해져요'}
+          {error || dayNote(days)}
         </p>
         <button type="submit" className="button primary" disabled={pending}>
           양 데려오기

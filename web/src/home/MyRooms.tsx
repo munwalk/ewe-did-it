@@ -29,7 +29,7 @@ export const MyRooms = ({ rooms, info, onMake }: MyRoomsProps) => (
             </span>
             <span className="row-text">
               <b>{room.name}</b>
-              <small>{missedText(room.checkedInToday, room.missedDays)}</small>
+              <small>{missedText(room)}</small>
             </span>
             <NextIcon />
           </Link>

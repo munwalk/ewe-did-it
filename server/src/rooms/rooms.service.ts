@@ -5,6 +5,7 @@ import { fromDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACTIVE } from '../sheep/active.js';
 import { canRest, daysAway } from '../sheep/away-rule.js';
+import { isRestingToday } from '../sheep/schedule-rule.js';
 import { type DateString, msUntilTomorrow } from '../sheep/seoul-date.js';
 import { getFur } from '../sheep/shear-rule.js';
 import { getSheepLook } from '../sheep/sheep-state.js';
@@ -87,11 +88,11 @@ export class RoomsService {
           .ok;
       const shear = rest.shears.at(0);
       const state = getSheepLook(
-        facts.cleanOn,
+        facts.dueOn,
         shear ? fromDbDate(shear.shearedOn) : null,
         today,
       );
-      // 입장한 날도 clean_on이 오늘이라서 인증 기록으로 본다
+      // 입장한 날도 due_on이 뒤에 있어서 인증 기록으로 본다
       const checkedInToday = facts.lastCheckinOn === today;
       return {
         id,
@@ -100,6 +101,8 @@ export class RoomsService {
         state,
         canWash,
         checkedInToday,
+        days: facts.days,
+        restingToday: isRestingToday({ ...facts, checkedInToday }, today),
         wearing: rest.knits,
       };
     });

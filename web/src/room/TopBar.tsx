@@ -3,7 +3,7 @@ import type { RoomView } from '../api';
 import type { Stage } from '../meadow/stage';
 import { GearIcon, MenuIcon } from '../ui/icons';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
-import { headText } from './headText';
+import { countToday, headText } from './headText';
 
 interface TopBarProps {
   stage: Stage;
@@ -21,7 +21,6 @@ export function TopBar(props: TopBarProps) {
   const pc = useMedia(PC);
   const calm = useMedia(REDUCED_MOTION);
   const { room, sheep } = view;
-  const done = sheep.filter(({ checkedInToday }) => checkedInToday).length;
   const gathered = stage.flock.mode === 'line';
   // 삐진 양만 있으면 불러도 아무도 움직이지 않는다
   const canPlay = sheep.some(({ state }) => state !== 'sulky');
@@ -29,7 +28,7 @@ export function TopBar(props: TopBarProps) {
     <header className="top-bar">
       <div className="top-title">
         <h1>{room.name}</h1>
-        <p role="status">{stage.hint() ?? headText(sheep.length, done)}</p>
+        <p role="status">{stage.hint() ?? headText(countToday(sheep))}</p>
       </div>
       {!calm && canPlay && (
         <button

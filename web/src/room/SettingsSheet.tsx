@@ -1,8 +1,9 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { api, type Sheep } from '../api';
+import { api, type SavedProfile, type Sheep } from '../api';
 import { Sheet } from '../ui/Sheet';
 import { TextField } from '../ui/TextField';
 import { useOnce } from '../ui/useOnce';
+import { dayNote, DayPicker } from './DayPicker';
 import { RecoveryLink, recoveryUrl } from './RecoveryLink';
 
 interface SettingsSheetProps {
@@ -10,7 +11,7 @@ interface SettingsSheetProps {
   sheep: Sheep;
   /** 쉬게 할 수 있는 친구 */
   away: { sheepId: string; nickname: string; days: number }[];
-  onSaved: (saved: { nickname: string; goal: string }) => void;
+  onSaved: (saved: SavedProfile) => void;
   onRest: (sheepId: string) => void;
   onLeave: () => void;
   onClose: () => void;
@@ -20,6 +21,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
   const { code, sheep, away, onSaved, onRest, onLeave, onClose } = props;
   const [nickname, setNickname] = useState(sheep.nickname);
   const [goal, setGoal] = useState(sheep.goal);
+  const [days, setDays] = useState(sheep.days);
   const [error, setError] = useState('');
   const [link, setLink] = useState<string>();
 
@@ -41,16 +43,20 @@ export function SettingsSheet(props: SettingsSheetProps) {
   const [save, saving] = useOnce(
     useCallback(async () => {
       setError('');
-      if (nickname === sheep.nickname && goal === sheep.goal) {
+      if (
+        nickname === sheep.nickname &&
+        goal === sheep.goal &&
+        days === sheep.days
+      ) {
         onClose();
         return;
       }
       try {
-        onSaved(await api.updateMe(code, { nickname, goal }));
+        onSaved(await api.updateMe(code, { nickname, goal, days }));
       } catch (cause) {
         setError((cause as Error).message);
       }
-    }, [code, sheep, nickname, goal, onSaved, onClose]),
+    }, [code, sheep, nickname, goal, days, onSaved, onClose]),
   );
 
   return (
@@ -69,17 +75,20 @@ export function SettingsSheet(props: SettingsSheetProps) {
           placeholder="지은"
         />
         <TextField
-          label="매일 할 목표"
+          label="목표"
           max={7}
           value={goal}
           onChange={setGoal}
           placeholder="책 10쪽"
         />
-        {error && (
-          <p className="field-note" role="alert" data-error="true">
-            {error}
-          </p>
-        )}
+        <DayPicker days={days} onChange={setDays} />
+        <p
+          className="field-note settings-note"
+          role="alert"
+          data-error={error !== ''}
+        >
+          {error || dayNote(days)}
+        </p>
         <RecoveryLink link={link}>
           <b>내 양 되찾기 링크</b>
           <br />

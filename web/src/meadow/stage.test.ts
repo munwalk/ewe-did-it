@@ -8,6 +8,8 @@ const sheep = (id: string, state: SheepState, canWash = false): Sheep => ({
   id,
   nickname: id,
   goal: '운동',
+  days: 127,
+  restingToday: false,
   state,
   canWash,
   checkedInToday: false,
@@ -361,6 +363,34 @@ it('다 같이 했으면 차례로 뛰고 털이 세 개씩 날린다', () => {
   expect([said('me'), said('a'), said('b')]).toEqual([
     '다 했다!',
     undefined,
+    '우리 최고!',
+  ]);
+});
+
+it('쉬는 날이면 들어왔을 때 한 번 말한다. 그새 했으면 말하지 않는다', () => {
+  localStorage.setItem('ewe:held', '1');
+  const me = { ...sheep('me', 'fluffy'), days: 21, restingToday: true };
+  open([me, sheep('a', 'fluffy')]);
+  stage.enter();
+  vi.advanceTimersByTime(800);
+  expect(said('me')).toBe('오늘은 쉬는 날~');
+  stage.leave();
+
+  open([me, sheep('a', 'fluffy')]);
+  stage.enter();
+  me.restingToday = false;
+  vi.advanceTimersByTime(800);
+  expect(said('me')).toBeUndefined();
+});
+
+it('다 같이 한 날에 쉬는 양은 다 했다고 하지 않는다', () => {
+  const resting = { ...sheep('me', 'fluffy'), restingToday: true };
+  open([resting, sheep('a', 'fluffy'), sheep('b', 'fluffy')]);
+  stage.party();
+  vi.advanceTimersByTime(300);
+  expect([said('me'), said('a'), said('b')]).toEqual([
+    undefined,
+    '다 했다!',
     '우리 최고!',
   ]);
 });

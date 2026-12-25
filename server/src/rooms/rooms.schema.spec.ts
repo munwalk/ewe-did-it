@@ -59,6 +59,23 @@ it('이름과 목표는 하나만 바꿔도 되지만 둘 다 없으면 안 된�
   expect(parse({ goal: '가'.repeat(8) }).success).toBe(false);
 });
 
+it('요일은 1~127만 받는다. 안 보내면 입장은 매일이고 바꾸기는 그대로다', () => {
+  const join = (days?: unknown) =>
+    joinSchema.safeParse({ nickname: '양', goal: '운동', days });
+  const update = (days?: unknown) =>
+    updateMeSchema.safeParse({ goal: '운동', days });
+  for (const parse of [join, update]) {
+    for (const days of [1, 21, 127]) expect(parse(days).data?.days).toBe(days);
+    for (const days of [0, 128, -1, 1.5, '21', null]) {
+      expect(parse(days).success).toBe(false);
+    }
+  }
+  expect(join().data?.days).toBe(127);
+  expect(update().data?.days).toBeUndefined();
+  expect(updateMeSchema.safeParse({ days: 21 }).data).toEqual({ days: 21 });
+  expect(join(0).error?.issues[0].message).toBe('요일을 하나는 골라 주세요');
+});
+
 it('무엇이 잘못됐는지 한국어로 알려준다', () => {
   const messages = [
     nickname('').error?.issues[0].message,

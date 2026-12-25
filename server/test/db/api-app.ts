@@ -83,10 +83,10 @@ export const put = (path: string, body: object, cookie = '') =>
 export const del = (path: string, cookie = '') =>
   http().delete(`/api${path}`).set('Cookie', cookie);
 
-/** 빠진 날이 missedDays일이 되게 한다 */
+/** 밀린 날이 missedDays일이 되게 한다 */
 export async function neglect(id: string, missedDays: number) {
   await prisma.sheep.update({
     where: { id },
-    data: { cleanOn: toDbDate(addDays(todayInSeoul(now), -missedDays - 1)) },
+    data: { dueOn: toDbDate(addDays(todayInSeoul(now), -missedDays)) },
   });
 }

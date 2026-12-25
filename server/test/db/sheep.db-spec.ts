@@ -20,7 +20,7 @@ async function createRoom() {
   return room.id;
 }
 
-/** 빠진 날이 missedDays일인 양 */
+/** 밀린 날이 missedDays일인 양 */
 async function createSheep(roomId: string, missedDays: number) {
   const n = serial++;
   const sheep = await prisma.sheep.create({
@@ -29,25 +29,26 @@ async function createSheep(roomId: string, missedDays: number) {
       nickname: `양${n}`,
       goal: '운동',
       tokenHash: `hash-${n}`,
-      cleanOn: toDbDate(addDays(today, -missedDays - 1)),
+      cleanOn: toDbDate(today),
+      dueOn: toDbDate(addDays(today, -missedDays)),
     },
   });
   return sheep.id;
 }
 
-async function cleanOnOf(id: string) {
+async function dueOnOf(id: string) {
   const sheep = await prisma.sheep.findUniqueOrThrow({ where: { id } });
-  return fromDbDate(sheep.cleanOn);
+  return fromDbDate(sheep.dueOn);
 }
 
 beforeEach(() => resetDatabase(prisma));
 afterAll(() => prisma.$disconnect());
 
 describe('인증', () => {
-  it('기록을 남기고 clean_on을 오늘로 바꾼다', async () => {
+  it('기록을 남기고 due_on을 내일로 바꾼다', async () => {
     const id = await createSheep(await createRoom(), 7);
     await service.checkin(id, today);
-    expect(await cleanOnOf(id)).toBe(today);
+    expect(await dueOnOf(id)).toBe(addDays(today, 1));
     const [checkin] = await prisma.checkin.findMany();
     expect(checkin.sheepId).toBe(id);
     expect(fromDbDate(checkin.doneOn)).toBe(today);
@@ -57,7 +58,7 @@ describe('인증', () => {
     const id = await createSheep(await createRoom(), 3);
     await Promise.all([service.checkin(id, today), service.checkin(id, today)]);
     await service.checkin(id, today);
-    expect(await cleanOnOf(id)).toBe(today);
+    expect(await dueOnOf(id)).toBe(addDays(today, 1));
     expect(await prisma.checkin.count()).toBe(1);
   });
 
@@ -65,7 +66,7 @@ describe('인증', () => {
     const id = await createSheep(await createRoom(), 3);
     await service.checkin(id, today);
     await service.checkin(id, addDays(today, 1));
-    expect(await cleanOnOf(id)).toBe(addDays(today, 1));
+    expect(await dueOnOf(id)).toBe(addDays(today, 2));
     expect(await prisma.checkin.count()).toBe(2);
   });
 });
@@ -78,8 +79,8 @@ describe('씻겨주기', () => {
 
     const result = await service.wash({ washerId, targetId }, today);
 
-    expect(result).toEqual({ ok: true, cleanOn: addDays(today, -4) });
-    expect(await cleanOnOf(targetId)).toBe(addDays(today, -4));
+    expect(result).toEqual({ ok: true, dueOn: addDays(today, -3) });
+    expect(await dueOnOf(targetId)).toBe(addDays(today, -3));
     const [wash] = await prisma.wash.findMany();
     expect(wash).toMatchObject({ sheepId: targetId, washerId, seenAt: null });
     expect(fromDbDate(wash.washedOn)).toBe(today);
@@ -93,7 +94,7 @@ describe('씻겨주기', () => {
 
     await service.wash({ washerId, targetId }, today);
 
-    expect(await cleanOnOf(targetId)).toBe(addDays(today, -1));
+    expect(await dueOnOf(targetId)).toBe(today);
     expect(await service.wash({ washerId, targetId }, today)).toEqual({
       ok: false,
       reason: 'ALREADY_WASHED',
@@ -117,7 +118,7 @@ describe('씻겨주기', () => {
         await service.wash({ washerId, targetId }, addDays(today, days)),
       ).toEqual({ ok: false, reason: 'ALREADY_WASHED' });
     }
-    expect(await cleanOnOf(targetId)).toBe(addDays(today, -4));
+    expect(await dueOnOf(targetId)).toBe(addDays(today, -3));
     expect(await prisma.wash.count()).toBe(1);
   });
 
@@ -133,7 +134,7 @@ describe('씻겨주기', () => {
       const later = addDays(today, days + 8);
       expect(await service.wash({ washerId, targetId }, later)).toEqual({
         ok: true,
-        cleanOn: addDays(later, -4),
+        dueOn: addDays(later, -3),
       });
     },
   );
@@ -158,7 +159,7 @@ describe('씻겨주기', () => {
       'SHEEP_NOT_FOUND',
     ]);
     expect(await prisma.wash.count()).toBe(0);
-    expect(await cleanOnOf(strangerId)).toBe(addDays(today, -4));
+    expect(await dueOnOf(strangerId)).toBe(addDays(today, -3));
   });
 
   it('같은 양을 두 명이 동시에 씻기면 한 명만 성공한다', async () => {
@@ -172,17 +173,17 @@ describe('씻겨주기', () => {
         service.wash({ washerId: a, targetId }, today),
         service.wash({ washerId: b, targetId }, today),
       ]);
-      expect(results).toContainEqual({ ok: true, cleanOn: addDays(today, -4) });
+      expect(results).toContainEqual({ ok: true, dueOn: addDays(today, -3) });
       expect(results).toContainEqual({
         ok: false,
         reason: 'ALREADY_WASHED',
       });
-      expect(await cleanOnOf(targetId)).toBe(addDays(today, -4));
+      expect(await dueOnOf(targetId)).toBe(addDays(today, -3));
       expect(await prisma.wash.count({ where: { sheepId: targetId } })).toBe(1);
     }
   });
 
-  it('씻기기와 인증이 동시에 들어와도 clean_on은 오늘이다', async () => {
+  it('씻기기와 인증이 동시에 들어와도 due_on은 내일이다', async () => {
     const roomId = await createRoom();
     const washerId = await createSheep(roomId, 0);
     for (let i = 0; i < ROUNDS; i++) {
@@ -191,7 +192,7 @@ describe('씻겨주기', () => {
       const checkin = () => service.checkin(targetId, today);
       // 먼저 출발하는 쪽을 번갈아 바꾼다
       await Promise.all(i % 2 ? [wash(), checkin()] : [checkin(), wash()]);
-      expect(await cleanOnOf(targetId)).toBe(today);
+      expect(await dueOnOf(targetId)).toBe(addDays(today, 1));
     }
   });
 
@@ -205,8 +206,8 @@ describe('씻겨주기', () => {
         service.wash({ washerId: b, targetId: a }, today),
       ]);
       expect(results.map((result) => result.ok)).toEqual([true, true]);
-      expect(await cleanOnOf(a)).toBe(addDays(today, -4));
-      expect(await cleanOnOf(b)).toBe(addDays(today, -4));
+      expect(await dueOnOf(a)).toBe(addDays(today, -3));
+      expect(await dueOnOf(b)).toBe(addDays(today, -3));
     }
   });
 });
@@ -225,7 +226,7 @@ describe('입장', () => {
       where: { id: result.sheepId },
     });
     expect(sheep).toMatchObject({ roomId, nickname: '선장', goal: '운동' });
-    expect(fromDbDate(sheep.cleanOn)).toBe(today);
+    expect(fromDbDate(sheep.dueOn)).toBe(addDays(today, 1));
     expect(sheep.tokenHash).toBe(hashToken(result.token));
     expect(JSON.stringify(sheep)).not.toContain(result.token);
   });
