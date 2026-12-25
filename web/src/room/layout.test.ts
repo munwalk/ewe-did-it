@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import type { SheepState } from '../api';
 import { flockSummary, placeSheep, type SheepInfo, slotsFor } from './layout';
 
 const info = JSON.parse(
@@ -12,15 +13,13 @@ it.each([
   [3, 'upTo3'],
   [4, 'upTo5'],
   [5, 'upTo5'],
-  [6, 'upTo10'],
-  [10, 'upTo10'],
 ])('%i마리면 %s 자리를 쓴다', (count, key) => {
   expect(slotsFor(info, count)).toBe(info.slots[key]);
   expect(info.slots[key].length).toBeGreaterThanOrEqual(count);
 });
 
 it('양의 발이 자리의 x, y에 온다', () => {
-  for (const count of [1, 2, 3, 4, 5, 6, 10]) {
+  for (const count of [1, 2, 3, 4, 5]) {
     const slots = slotsFor(info, count);
     for (let i = 0; i < count; i++) {
       const { left, top, width } = placeSheep(info, i, count);
@@ -36,13 +35,13 @@ it('양의 발이 자리의 x, y에 온다', () => {
   }
 });
 
-it.each([
+it.each<[SheepState[], string]>([
   [[], '아직 아무도 없어요'],
   [['fluffy'], '모두 뽀송해요'],
   [['fluffy', 'fluffy'], '모두 뽀송해요'],
   [['sulky'], '아무도 안 뽀송해요'],
   [['fluffy', 'fluffy', 'dusty', 'dirty', 'sulky'], '다섯 중 둘만 뽀송해요'],
-  [Array(9).fill('fluffy').concat('dusty'), '열 중 아홉만 뽀송해요'],
+  [['fluffy', 'fluffy', 'fluffy', 'dusty'], '넷 중 셋만 뽀송해요'],
 ])('%j → %s', (states, expected) => {
   expect(flockSummary(states)).toBe(expected);
 });

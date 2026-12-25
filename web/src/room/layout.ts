@@ -25,6 +25,10 @@ export function slotsFor(info: SheepInfo, count: number): Slot[] {
   return fitting[0];
 }
 
+export function maxPlaces(info: SheepInfo): number {
+  return Math.max(...Object.values(info.slots).map((slots) => slots.length));
+}
+
 /** index는 입장한 순서다. 값은 모두 배경 대비 %이고 foot은 양의 발 위치다. */
 export function placeSheep(info: SheepInfo, index: number, count: number) {
   const { x, y, size } = slotsFor(info, count)[index];
@@ -38,26 +42,16 @@ export function placeSheep(info: SheepInfo, index: number, count: number) {
   };
 }
 
-const NUMBERS = [
-  '',
-  '하나',
-  '둘',
-  '셋',
-  '넷',
-  '다섯',
-  '여섯',
-  '일곱',
-  '여덟',
-  '아홉',
-  '열',
-];
+const NUMBERS = ['', '하나', '둘', '셋', '넷', '다섯'];
+
+const countWord = (count: number) => NUMBERS[count] ?? `${count}마리`;
 
 export function flockSummary(states: SheepState[]): string {
   const fluffy = states.filter((state) => state === 'fluffy').length;
   if (states.length === 0) return '아직 아무도 없어요';
   if (fluffy === states.length) return '모두 뽀송해요';
   if (fluffy === 0) return '아무도 안 뽀송해요';
-  return `${NUMBERS[states.length]} 중 ${NUMBERS[fluffy]}만 뽀송해요`;
+  return `${countWord(states.length)} 중 ${countWord(fluffy)}만 뽀송해요`;
 }
 
 let cached: Promise<SheepInfo> | undefined;

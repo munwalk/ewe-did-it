@@ -9,7 +9,7 @@ import { loadSheepInfo, type SheepInfo } from './layout';
 import { Meadow } from './Meadow';
 import { RecoveryLinkSheet } from './RecoveryLinkSheet';
 
-const MAX_SHEEP = 10;
+const MAX_SHEEP = 5;
 
 type OpenSheet =
   | { type: 'join' }
@@ -211,7 +211,7 @@ export function RoomPage({ code }: { code: string }) {
                 </button>
               </>
             ) : data.view.sheep.length >= MAX_SHEEP ? (
-              <p className="full">들판이 꽉 찼어요. 구경만 할 수 있어요</p>
+              <p className="full">다섯 마리가 다 찼어요. 구경만 할 수 있어요</p>
             ) : (
               <button
                 type="button"

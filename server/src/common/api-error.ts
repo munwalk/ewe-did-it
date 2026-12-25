@@ -7,7 +7,7 @@ const API_ERRORS = {
   NOT_FOUND: [404, '길을 잃었어요'],
   ROOM_NOT_FOUND: [404, '없는 방이에요'],
   SHEEP_NOT_FOUND: [404, '이 방에 없는 양이에요'],
-  ROOM_FULL: [409, '들판이 꽉 찼어요'],
+  ROOM_FULL: [409, '다섯 마리가 다 찼어요'],
   NICKNAME_TAKEN: [409, '이미 있는 이름이에요'],
   ALREADY_JOINED: [409, '이 방엔 이미 내 양이 있어요'],
   HAS_OTHER_SHEEP: [409, '이 방에 다른 내 양이 있어요. 바꿀까요?'],

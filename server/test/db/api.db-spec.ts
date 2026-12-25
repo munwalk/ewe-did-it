@@ -212,9 +212,33 @@ describe('입장', () => {
     const body = (nickname: string) => ({ nickname, goal: '운동' });
     const taken = await post(`/rooms/${code}/sheep`, body('양0')).expect(409);
     expect(taken.body.code).toBe('NICKNAME_TAKEN');
-    for (let i = 1; i < 10; i++) await join(code, `양${i}`);
-    const full = await post(`/rooms/${code}/sheep`, body('양10')).expect(409);
+    for (let i = 1; i < 5; i++) await join(code, `양${i}`);
+    const full = await post(`/rooms/${code}/sheep`, body('양5')).expect(409);
     expect(full.body.code).toBe('ROOM_FULL');
+  });
+
+  it('이미 5명이 넘는 방은 그대로 쓰고 새 입장만 막는다', async () => {
+    const code = await createRoom();
+    const me = await join(code, '양0');
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    await prisma.sheep.createMany({
+      data: Array.from({ length: 6 }, (_, i) => ({
+        roomId: room.id,
+        nickname: `옛양${i}`,
+        goal: '운동',
+        tokenHash: `old-${i}`,
+        cleanOn: toDbDate('2027-01-01'),
+      })),
+    });
+
+    const view = await get(`/rooms/${code}`, me.cookie).expect(200);
+    expect(view.body.sheep).toHaveLength(7);
+    await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
+    const res = await post(`/rooms/${code}/sheep`, {
+      nickname: '새양',
+      goal: '운동',
+    }).expect(409);
+    expect(res.body.code).toBe('ROOM_FULL');
   });
 });
 

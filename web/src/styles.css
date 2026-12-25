@@ -209,18 +209,6 @@ a {
   display: inline-block;
 }
 
-.crowded .tag {
-  max-width: 33%;
-  padding-top: 4px;
-  font-size: 12px;
-  line-height: 1.2;
-}
-
-.crowded .tag b,
-.crowded .tag span {
-  display: block;
-}
-
 .actions {
   position: fixed;
   bottom: 0;

@@ -243,18 +243,18 @@ describe('입장', () => {
     expect(createdAt.getTime()).toBeGreaterThanOrEqual(released.getTime());
   });
 
-  it('9명인 방에 두 명이 동시에 들어오면 한 명만 성공한다', async () => {
+  it('4명인 방에 두 명이 동시에 들어오면 한 명만 성공한다', async () => {
     for (let i = 0; i < ROUNDS; i++) {
       const roomId = await createRoom();
-      for (let n = 0; n < 9; n++) await createSheep(roomId, 0);
+      for (let n = 0; n < 4; n++) await createSheep(roomId, 0);
       const results = await Promise.all(
-        ['열째', '열한째'].map((nickname) =>
+        ['다섯째', '여섯째'].map((nickname) =>
           service.join(roomId, { nickname, goal: '운동' }, today),
         ),
       );
       expect(results.filter((result) => result.ok)).toHaveLength(1);
       expect(results).toContainEqual({ ok: false, reason: 'ROOM_FULL' });
-      expect(await prisma.sheep.count({ where: { roomId } })).toBe(10);
+      expect(await prisma.sheep.count({ where: { roomId } })).toBe(5);
     }
   });
 });

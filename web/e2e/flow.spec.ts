@@ -92,10 +92,10 @@ test('다른 양이 있으면 바꿀지 물어본다', async ({ page }) => {
   await expect(mine).toContainText('책 10쪽');
 });
 
-test('10명이 찬 방은 구경만 한다. 자리는 새로고침해도 같다', async ({
+test('5명이 찬 방은 구경만 한다. 자리는 새로고침해도 같다', async ({
   page,
 }) => {
-  const { code } = await seedRoom(10);
+  const { code } = await seedRoom(5);
   const places = () =>
     page
       .locator('.flock li')
@@ -108,10 +108,10 @@ test('10명이 찬 방은 구경만 한다. 자리는 새로고침해도 같다'
   await page.goto(`/r/${code}`);
   await expect(page.getByText(/구경만 할 수 있어요/)).toBeVisible();
   const before = await places();
-  expect(before).toHaveLength(10);
+  expect(before).toHaveLength(5);
   for (let i = 0; i < 3; i++) {
     await page.reload();
-    await expect(page.locator('.flock li')).toHaveCount(10);
+    await expect(page.locator('.flock li')).toHaveCount(5);
     expect(await places()).toEqual(before);
   }
   await page.screenshot({ path: `${SHOTS}/full.png` });

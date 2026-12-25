@@ -61,7 +61,7 @@ for (const [width, height] of [
     await page.screenshot({ path: `${SHOTS}/home-${width}.png` });
   });
 
-  for (const count of [1, 2, 3, 5, 10]) {
+  for (const count of [1, 2, 3, 4, 5]) {
     for (const long of [false, true]) {
       const name = `meadow-${width}-${count}${long ? '-long' : ''}`;
       test(name, async ({ page }) => {
@@ -83,9 +83,9 @@ for (const [width, height] of [
 
 test('짧은 화면은 스크롤되고 버튼은 아래에 붙어 있다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
-  const { code } = await seedRoom(10, true);
+  const { code } = await seedRoom(5, true);
   await page.goto(`/r/${code}`);
-  await expect(page.locator('.tag')).toHaveCount(10);
+  await expect(page.locator('.tag')).toHaveCount(5);
   await ready(page);
   const size = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(size).toBe(844);
@@ -110,9 +110,9 @@ test('PC에서는 가운데에 폰 너비로 보인다', async ({ page }) => {
 
 test('배치가 바뀌면 순간이동하지 않고 옮겨간다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { code } = await seedRoom(5);
+  const { code } = await seedRoom(3);
   await page.goto(`/r/${code}`);
-  await expect(page.locator('.tag')).toHaveCount(5);
+  await expect(page.locator('.tag')).toHaveCount(3);
   await ready(page);
 
   const first = page.locator('.flock li').first().locator('img');
@@ -130,7 +130,7 @@ test('배치가 바뀌면 순간이동하지 않고 옮겨간다', async ({ page
     }
     return places;
   });
-  await expect(page.locator('.tag')).toHaveCount(6);
+  await expect(page.locator('.tag')).toHaveCount(4);
   const after = await left();
   expect(Math.abs(after - before)).toBeGreaterThan(3);
   const between = path.filter(

@@ -6,7 +6,7 @@ import type { DateString } from './seoul-date.js';
 import { createToken, hashToken } from './token.js';
 import { checkWash, type WashRejection } from './wash-rule.js';
 
-const MAX_SHEEP_PER_ROOM = 10;
+const MAX_SHEEP_PER_ROOM = 5;
 
 export type JoinResult =
   | { ok: true; sheepId: string; token: string }

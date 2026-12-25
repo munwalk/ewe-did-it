@@ -95,15 +95,22 @@ it('내 양이 없으면 들판을 먼저 보여주고 "나도 양 넣기"를 �
   expect(screen.queryByRole('button', { name: '오늘 했어요' })).toBeNull();
 });
 
-it('10명이 차면 구경만 할 수 있다', async () => {
-  room(10);
+it('5명이 넘는 옛날 방도 열린다. 자리가 있는 양까지만 보인다', async () => {
+  room(7);
+  open(`/r/${CODE}`);
+  expect(await screen.findByText(/구경만 할 수 있어요/)).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(5);
+});
+
+it('5명이 차면 구경만 할 수 있다', async () => {
+  room(5);
   open(`/r/${CODE}`);
   expect(await screen.findByText(/구경만 할 수 있어요/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: '나도 양 넣기' })).toBeNull();
 });
 
 it('방이 꽉 차도 내 양이 있으면 인증할 수 있다', async () => {
-  room(10, 3);
+  room(5, 3);
   open(`/r/${CODE}`);
   expect(await button('오늘 했어요')).toBeTruthy();
   expect(screen.getByText('나')).toBeTruthy();
