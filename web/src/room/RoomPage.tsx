@@ -73,7 +73,8 @@ export function RoomPage({ code }: { code: string }) {
             setNotice(message);
           }
         }
-        await load();
+        // 기다리면 그 사이에 연 되찾기 링크가 무시된다
+        void load();
       },
       [code, load],
     ),

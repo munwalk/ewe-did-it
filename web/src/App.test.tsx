@@ -266,6 +266,19 @@ it('그대로 두면 바꾸지 않는다', async () => {
   expect(posts('/recover')).toHaveLength(1);
 });
 
+it('들판을 다시 불러오는 중에 되찾기 링크를 또 열어도 물어본다', async () => {
+  room(3, 2);
+  replies['/recover'] = () =>
+    json({ code: 'HAS_OTHER_SHEEP', message: '다른 양이 있어요' }, 409);
+  // 들판 응답이 오지 않은 상태로 둔다
+  replies[`GET /api/rooms/${CODE}`] = () => new Promise<Response>(() => {});
+  open(`/r/${CODE}#key=${TOKEN}`);
+  await userEvent.click(await button('그대로 둘게요'));
+
+  window.location.hash = `#key=${TOKEN}`;
+  expect(await button('바꿀게요')).toBeTruthy();
+});
+
 it('되찾다가 연결이 끊기면 같은 링크로 다시 해볼 수 있다', async () => {
   replies['/recover'] = () => Promise.reject(new TypeError('offline'));
   open(`/r/${CODE}#key=${TOKEN}`);
