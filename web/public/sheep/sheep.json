@@ -1,0 +1,135 @@
+{
+  "states": {
+    "fluffy": {
+      "label": "뽀송",
+      "src": "/sheep/sheep_fluffy.webp",
+      "tag": {
+        "x": 39.45,
+        "y": 57.29,
+        "rotate": 2.39
+      }
+    },
+    "dusty": {
+      "label": "먼지",
+      "src": "/sheep/sheep_dusty.webp",
+      "tag": {
+        "x": 39.45,
+        "y": 57.29,
+        "rotate": 2.39
+      }
+    },
+    "dirty": {
+      "label": "꼬질",
+      "src": "/sheep/sheep_dirty.webp",
+      "tag": {
+        "x": 39.44,
+        "y": 57.31,
+        "rotate": 14.8
+      }
+    },
+    "sulky": {
+      "label": "삐짐",
+      "src": "/sheep/sheep_sulky.webp",
+      "tag": null
+    },
+    "bath": {
+      "label": "목욕",
+      "src": "/sheep/sheep_bath.webp",
+      "tag": null
+    },
+    "shorn": {
+      "label": "털 깎음",
+      "src": "/sheep/sheep_shorn.webp",
+      "tag": {
+        "x": 40.8,
+        "y": 56.54,
+        "rotate": 2.31
+      }
+    }
+  },
+  "footAnchor": {
+    "x": 52,
+    "y": 80
+  },
+  "slots": {
+    "upTo5": [
+      {
+        "x": 28,
+        "y": 40,
+        "size": 36
+      },
+      {
+        "x": 71,
+        "y": 43,
+        "size": 37
+      },
+      {
+        "x": 24,
+        "y": 53,
+        "size": 41
+      },
+      {
+        "x": 70,
+        "y": 57,
+        "size": 42
+      },
+      {
+        "x": 46,
+        "y": 68,
+        "size": 46
+      }
+    ],
+    "upTo10": [
+      {
+        "x": 20,
+        "y": 35,
+        "size": 29
+      },
+      {
+        "x": 51,
+        "y": 36,
+        "size": 29
+      },
+      {
+        "x": 81,
+        "y": 38,
+        "size": 30
+      },
+      {
+        "x": 27,
+        "y": 46,
+        "size": 33
+      },
+      {
+        "x": 68,
+        "y": 48,
+        "size": 33
+      },
+      {
+        "x": 18,
+        "y": 57,
+        "size": 36
+      },
+      {
+        "x": 50,
+        "y": 60,
+        "size": 37
+      },
+      {
+        "x": 82,
+        "y": 61,
+        "size": 37
+      },
+      {
+        "x": 29,
+        "y": 72,
+        "size": 41
+      },
+      {
+        "x": 71,
+        "y": 74,
+        "size": 41
+      }
+    ]
+  }
+}
