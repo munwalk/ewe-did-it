@@ -226,6 +226,23 @@ describe('입장', () => {
     ).toEqual({ ok: false, reason: 'ROOM_NOT_FOUND' });
   });
 
+  it('기다렸다 들어와도 created_at이 입장한 순서와 같다', async () => {
+    // 들판의 자리는 created_at 순서로 정한다. 기다리기 전 시각이 남으면
+    // 먼저 들어온 양의 자리가 뒤늦게 밀린다
+    const roomId = await createRoom();
+    let waiting!: ReturnType<typeof service.join>;
+    let released!: Date;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR NO KEY UPDATE`;
+      waiting = service.join(roomId, { nickname: '늦게', goal: '운동' }, today);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      released = new Date();
+    });
+    expect((await waiting).ok).toBe(true);
+    const { createdAt } = await prisma.sheep.findFirstOrThrow();
+    expect(createdAt.getTime()).toBeGreaterThanOrEqual(released.getTime());
+  });
+
   it('9명인 방에 두 명이 동시에 들어오면 한 명만 성공한다', async () => {
     for (let i = 0; i < ROUNDS; i++) {
       const roomId = await createRoom();

@@ -1,0 +1,53 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { TEST_DATABASE_URL } from '../playwright.config';
+
+// pg는 서버에 이미 있는 것을 쓴다
+const { Client } = createRequire(
+  new URL('../../server/package.json', import.meta.url),
+)('pg');
+
+/** 빠진 날. 상태가 골고루 나오게 한다 */
+const MISSED_DAYS = [0, 1, 4, 0, 9];
+
+/**
+ * 입장 횟수 제한을 쓰지 않도록 DB에 바로 넣는다.
+ * 첫 번째 양의 토큰을 돌려준다.
+ */
+export async function seedRoom(count: number, long = false) {
+  const code = randomBytes(6).toString('hex');
+  const token = randomBytes(32).toString('base64url');
+  const db = new Client({ connectionString: TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    const name = long
+      ? '이번엔진짜로끝까지해보는방이다'
+      : '이번엔 진짜 하는 방';
+    const { rows } = await db.query(
+      'INSERT INTO rooms (code, name) VALUES ($1, $2) RETURNING id',
+      [code, name],
+    );
+    for (let i = 0; i < count; i++) {
+      await db.query(
+        `INSERT INTO sheep (room_id, nickname, goal, token_hash, clean_on, created_at)
+         VALUES ($1, $2, $3, $4,
+           (now() AT TIME ZONE 'Asia/Seoul')::date - $5::int, now() + $6 * interval '1 second')`,
+        [
+          rows[0].id,
+          long
+            ? `가나다라마바사아자${i}`
+            : ['지은', '민수', '서연', '현우'][i % 4] + i,
+          long ? '매일물이리터씩' : ['책 10쪽', '6시 기상', '영어 단어'][i % 3],
+          createHash('sha256')
+            .update(i === 0 ? token : randomBytes(32))
+            .digest('hex'),
+          MISSED_DAYS[i % MISSED_DAYS.length] + 1,
+          i,
+        ],
+      );
+    }
+  } finally {
+    await db.end();
+  }
+  return { code, token };
+}

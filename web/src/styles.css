@@ -26,3 +26,379 @@ input {
   font: inherit;
   color: inherit;
 }
+
+h1,
+h2 {
+  margin: 0;
+  font-family: 'Gasoek One', 'IBM Plex Sans KR', sans-serif;
+  font-weight: 400;
+}
+
+h1 {
+  color: var(--button);
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid #24508c;
+  outline-offset: 2px;
+}
+
+/* 폰 너비의 기둥. 배경보다 화면이 길면 아래를 풀색으로 채운다 */
+.screen {
+  --column: min(100vw, 480px);
+  position: relative;
+  width: 100%;
+  max-width: var(--column);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--grass);
+}
+
+@media (min-width: 600px) {
+  .screen,
+  .sheet {
+    --column: 390px;
+  }
+}
+
+/* 배경을 자르지 않는다. 안의 위치는 모두 이 상자 대비 %다 */
+.scene {
+  position: relative;
+  aspect-ratio: 1170 / 2532;
+  overflow: hidden;
+  background: url('/meadow.webp') 0 0 / 100% 100% no-repeat;
+}
+
+/* 화면이 배경보다 길 때 배경 끝과 풀색의 경계를 흐린다 */
+@media (max-aspect-ratio: 1170/2532),
+  (min-width: 600px) and (min-height: 845px) {
+  .scene::after {
+    position: absolute;
+    inset: 92% 0 0;
+    background: linear-gradient(transparent, var(--grass));
+    content: '';
+  }
+}
+
+.home-title,
+.room-title,
+.message {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  padding: 0 20px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.home-title {
+  top: 3.2%;
+}
+
+.home-title h1 {
+  font-size: 66px;
+  line-height: 1.1;
+}
+
+.home-title p {
+  margin-top: 4px;
+  font-size: 18px;
+}
+
+.room-title {
+  top: 4.5%;
+}
+
+.room-title h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.room-title p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.message {
+  top: 12%;
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+}
+
+.message h1 {
+  font-size: 28px;
+}
+
+.home-sheep {
+  position: absolute;
+  aspect-ratio: 1;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+}
+
+/* 걷는 그림은 8컷짜리다. 첫 컷만 쓴다 */
+.layer.walk {
+  background-size: 800% 100%;
+}
+
+.flock {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheep {
+  position: absolute;
+  aspect-ratio: 1;
+}
+
+/* 이름표는 어느 양에도 가리지 않게 모든 양보다 위에 둔다 */
+.tag {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: 48%;
+  padding-top: 8px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  /* 뒷줄 이름표가 앞줄 양의 털과 겹쳐도 읽히게 한다 */
+  text-shadow:
+    0 0 3px rgb(255 255 255 / 80%),
+    0 0 6px rgb(255 255 255 / 50%);
+}
+
+.tag b,
+.tag span {
+  display: inline-block;
+}
+
+.crowded .tag {
+  max-width: 33%;
+  padding-top: 4px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.crowded .tag b,
+.crowded .tag span {
+  display: block;
+}
+
+.actions {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 3;
+  width: 100%;
+  max-width: var(--column);
+  padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.home-actions {
+  padding: 0 24px calc(32px + env(safe-area-inset-bottom));
+}
+
+.home-actions p {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+}
+
+.button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 28px;
+  background: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--button);
+  color: #fff;
+}
+
+.button:disabled {
+  cursor: default;
+}
+
+.actions .button:disabled {
+  background: #d9cfae;
+  color: var(--ink);
+}
+
+.notice:not(:empty),
+.full {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.notice:not(:empty) {
+  margin-bottom: 10px;
+}
+
+.sheet {
+  --column: min(100vw, 480px);
+  width: 100%;
+  max-width: var(--column);
+  max-height: 100dvh;
+  margin: auto auto 0;
+  padding: 28px 20px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.sheet::backdrop {
+  background: rgb(27 39 11 / 45%);
+}
+
+.sheet h2 {
+  margin-bottom: 12px;
+  color: var(--button);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.sheet .button:not(.primary) {
+  background: #ece6d2;
+}
+
+.sheet > .row {
+  margin-top: 20px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  margin-top: 14px;
+  font-weight: 500;
+}
+
+.field input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border: 1.5px solid #b9b293;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 17px;
+}
+
+.field input::placeholder {
+  color: #7b775f;
+}
+
+.count {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.count[data-over='true'],
+.error {
+  color: var(--button);
+  font-weight: 700;
+}
+
+.error {
+  min-height: 24px;
+  margin: 8px 0;
+}
+
+.help {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.text-button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* 친구 부르기와 헷갈리지 않게 되찾기 링크는 테두리 안에 따로 둔다 */
+.secret {
+  margin: 16px 0 12px;
+  padding: 16px;
+  border: 2px dashed var(--button);
+  border-radius: 20px;
+  background: #fbeae4;
+}
+
+.secret input {
+  width: 100%;
+  height: 44px;
+  margin: 12px 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
+.secret [role='status']:not(:empty) {
+  margin-top: 10px;
+}
+
+.ask .row {
+  margin-top: 10px;
+}
+
+.hint {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 13px;
+}
