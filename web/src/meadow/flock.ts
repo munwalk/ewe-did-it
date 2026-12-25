@@ -11,6 +11,7 @@ import {
   distance,
   findSpot,
   type Path,
+  pathTo,
   planGather,
   planPlay,
   planStroll,
@@ -47,6 +48,8 @@ export interface Actor {
 type TurnStep = number | 'flip';
 const FRAME_MS = 42;
 const TURN_AROUND: TurnStep[] = [5, 4, 3, 2, 1, 0, 'flip', 0, 1, 2, 3, 4, 5];
+/** 새로 온 양은 돌아다니는 곳보다 이만큼 바깥에서 걸어 들어온다 */
+const OUTSIDE = 34;
 const between = (random: number, min: number, max: number) =>
   min + random * (max - min);
 
@@ -93,11 +96,14 @@ export class Flock {
     this.slots = slots;
     this.calm = calm;
     if (calm) this.mode = 'line';
+    // 들판을 처음 열었을 때 있던 양은 이미 자리에 있다
+    const walksIn = before.length > 0 && !restart && !calm && !this.paused;
     this.actors = sheep.map(({ id, state }, i) => {
       const actor = before.find((one) => one.id === id);
       if (!actor || restart) {
         if (actor) this.clear(actor);
-        return this.create(id, state, slots[i]);
+        const outside = !actor && walksIn && SPEED[state] > 0;
+        return this.create(id, state, outside ? this.edge(slots[i]) : slots[i]);
       }
       const slowed = SPEED[state] === 0 && SPEED[actor.state] > 0;
       const woke = SPEED[state] > 0 && SPEED[actor.state] === 0;
@@ -116,7 +122,9 @@ export class Flock {
       this.gather();
     } else if (this.mode === 'play') {
       for (const actor of this.actors) {
-        if (!before.includes(actor)) this.rest(actor);
+        if (!before.includes(actor) && walksIn && SPEED[actor.state] > 0) {
+          this.walkIn(actor);
+        }
       }
     }
     this.onChange();
@@ -238,8 +246,11 @@ export class Flock {
     }
   }
 
+  /** 들판을 떠날 때. 다시 들어오면 모두 자리에서 시작한다 */
   dispose() {
     for (const actor of this.actors) this.clear(actor);
+    this.actors = [];
+    this.mode = 'line';
   }
 
   /** 자리에 바로 놓는다 */
@@ -260,6 +271,37 @@ export class Flock {
       busy: false,
       misses: 0,
     };
+  }
+
+  /** 가까운 옆 화면 밖 */
+  private edge(slot: Place): Place {
+    const { left, right } = GROUND[this.layout];
+    return { ...slot, x: slot.x < 50 ? left - OUTSIDE : right + OUTSIDE };
+  }
+
+  /** 다들 놀고 있을 때 새 양이 자기 자리로 걸어온다 */
+  private walkIn(actor: Actor) {
+    const slot = this.slots[this.actors.indexOf(actor)];
+    const others = this.actors
+      .filter((other) => other !== actor)
+      .map((other) => other.path.to);
+    const spot = findSpot(
+      slot,
+      [...others, ...this.obstacles().map((path) => path.to)],
+      this.layout,
+      this.sizeAt,
+    );
+    const path = pathTo(
+      { path: actor.path, speed: SPEED[actor.state] },
+      spot,
+      Date.now(),
+      this.layout,
+      { fast: true },
+    );
+    this.go(actor, path, true, () => {
+      this.onArrive(actor.id);
+      this.rest(actor);
+    });
   }
 
   private glide(actor: Actor, to: Place, ms: number) {

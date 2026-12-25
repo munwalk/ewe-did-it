@@ -31,6 +31,9 @@ function watchMeadow(page: Page) {
 }
 
 type Who = 'me' | 'guest' | 'long';
+/** 꽉 찬 방은 구경할 수 없다 */
+const whoFor = (count: number): Who[] =>
+  count < 5 ? ['me', 'guest', 'long'] : ['me', 'long'];
 
 /**
  * me는 마지막에 입장한 내 양이 있는 화면, guest는 내 양이 없는 화면,
@@ -41,7 +44,7 @@ async function openMeadow(page: Page, count: number, who: Who) {
   const room = await seedRoom(count, who === 'long', count - 1);
   if (who !== 'guest') await enter(page, room);
   await page.goto(`/r/${room.code}`);
-  if (who === 'guest' && count < 5) {
+  if (who === 'guest') {
     await page.getByRole('button', { name: '구경만 할래요' }).click();
   }
   await expect(page.locator('.actor')).toHaveCount(count);
@@ -90,9 +93,9 @@ async function layoutProblems(page: Page) {
     if (page.scrollWidth > window.innerWidth) problems.push('가로 스크롤');
     if (page.scrollHeight > window.innerHeight) problems.push('세로 스크롤');
     const screen = document.querySelector('.screen')!.getBoundingClientRect();
-    const button = document
-      .querySelector('.actions > *')!
-      .getBoundingClientRect();
+    const buttons = [...document.querySelectorAll('.actions .button')].map(
+      (button) => button.getBoundingClientRect(),
+    );
     const tags = [...document.querySelectorAll('.tag')].map((tag) => ({
       name: tag.textContent,
       rect: text(tag),
@@ -100,7 +103,8 @@ async function layoutProblems(page: Page) {
     tags.forEach(({ name, rect }, i) => {
       if (rect.left < screen.left || rect.right > screen.right)
         problems.push(`잘림: ${name}`);
-      if (hits(rect, button)) problems.push(`버튼에 가림: ${name}`);
+      if (buttons.some((button) => hits(rect, button)))
+        problems.push(`버튼에 가림: ${name}`);
       for (const other of tags.slice(i + 1))
         if (hits(rect, other.rect))
           problems.push(`겹침: ${name} / ${other.name}`);
@@ -140,7 +144,7 @@ for (const [width, height] of [
     const meadows = watchMeadow(page);
     await page.setViewportSize({ width, height });
     for (const count of small ? [1, 5] : [1, 2, 3, 4, 5]) {
-      for (const who of ['me', 'guest', 'long'] as const) {
+      for (const who of whoFor(count)) {
         const name = `meadow-${size}-${count}-${who}`;
         await openMeadow(page, count, who);
         await page.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -185,7 +189,7 @@ for (const [width, height, ...counts] of [
     const meadows = watchMeadow(page);
     await page.setViewportSize({ width, height });
     for (const count of counts) {
-      for (const who of ['me', 'guest', 'long'] as const) {
+      for (const who of whoFor(count)) {
         const name = `pc-${size}-${count}-${who}`;
         await openMeadow(page, count, who);
         await page.screenshot({ path: `${SHOTS}/${name}.png` });

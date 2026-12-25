@@ -24,7 +24,9 @@ export function LinkScreen(props: LinkScreenProps) {
       <p className="card-text">
         이제 친구를 불러요. 다섯 명까지 같이 키울 수 있어요
       </p>
-      <ShareButton code={code} name={roomName} />
+      <ShareButton code={code} name={roomName}>
+        단톡방에 링크 보내기
+      </ShareButton>
       <button type="button" className="button yellow" onClick={onDone}>
         들판으로 가기
       </button>

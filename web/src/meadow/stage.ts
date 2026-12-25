@@ -1,6 +1,6 @@
 import type { Play, Sheep } from '../api';
 import { Flock } from './flock';
-import { isDirty, type Layout, type Place } from './geometry';
+import { isDirty, type Layout, type Place, UNIT } from './geometry';
 import { type DropThing, Hand, type Point } from './hand';
 import { afterBath, ANSWER, Lines, rubLine, WASHED } from './lines';
 
@@ -58,6 +58,8 @@ export class Stage {
   private ticker?: ReturnType<typeof setInterval>;
   private readonly lines = new Lines();
   private arrivals: (() => void)[] = [];
+  /** 걸어 들어오는 중인 새 양 */
+  private readonly newcomers = new Set<string>();
   private bring: Bring = () => {};
   private played: Played = () => {};
 
@@ -111,8 +113,17 @@ export class Stage {
   }
 
   update(input: StageInput) {
+    const { actors } = this.flock;
+    const fresh =
+      actors.length > 0
+        ? input.sheep.filter(({ id }) => !this.flock.find(id))
+        : [];
     this.input = input;
     this.flock.sync(input.sheep, input.slots, input.layout, input.calm);
+    for (const { id } of fresh) {
+      this.newcomers.add(id);
+      if (input.calm) this.arrived(id);
+    }
   }
 
   /** 들판에 들어왔을 때. 모여 있다가 잠시 뒤에 놀기 시작한다 */
@@ -121,7 +132,13 @@ export class Stage {
     if (me && !heldBefore()) {
       this.after(700, () => this.say(me, '나 꾹 눌러봐', 2600));
     }
-    this.after(4200, () => {
+    const alone = () => me !== undefined && this.input?.sheep.length === 1;
+    if (alone()) {
+      this.after(4000, () => {
+        if (alone()) this.say(me!, '친구들은 언제 와?', 3000);
+      });
+    }
+    this.after(alone() ? 8000 : 4200, () => {
       if (this.flock.mode === 'line' && !this.hand.held) this.flock.play();
     });
     // 걷는 동안에도 앞뒤 순서를 맞춘다
@@ -138,6 +155,7 @@ export class Stage {
     this.flock.dispose();
     this.says.clear();
     this.moves.clear();
+    this.newcomers.clear();
     this.bits = [];
     this.finishArrivals();
   }
@@ -213,6 +231,35 @@ export class Stage {
     this.move(me, 'puff');
     this.say(me, '오늘은 끝!', 2000);
     this.hopFriends();
+  }
+
+  /** 모두 오늘 할 일을 했다. 차례로 폴짝, 그리고 두 번 더 */
+  party() {
+    const flock = this.input?.sheep ?? [];
+    flock.forEach(({ id }, i) => {
+      this.after(i * 130, () => {
+        this.move(id, 'hop');
+        this.scatterWool(id);
+        if (i === 0) this.say(id, '다 했다!', 2600);
+        else if (i === flock.length - 1) this.say(id, '우리 최고!', 2600);
+      });
+      this.after(900 + i * 130, () => this.move(id, 'hop'));
+      this.after(1800, () => this.move(id, 'hop'));
+    });
+  }
+
+  /** 인터넷이 끊겨서 인증을 못 할 때 */
+  notYet() {
+    const me = this.input?.myId;
+    if (!me) return;
+    this.move(me, 'hop');
+    this.say(me, '잠깐만, 아직 안 돼!', 1800);
+  }
+
+  /** 인터넷이 끊겼다. 내 양이 없으면 맨 앞의 양이 말한다 */
+  loseTouch() {
+    const speaker = this.input?.sheep[0];
+    if (speaker) this.say(speaker.id, '어? 안 들려...', 2600);
   }
 
   private hopFriends() {
@@ -303,27 +350,47 @@ export class Stage {
           : state === 'dirty' && bit % 4 === 0
             ? 'fly'
             : 'dust';
-      this.bits = [
-        ...this.bits.slice(1 - MAX_BITS),
-        {
-          ...at,
-          id: bit,
-          kind,
-          size: kind === 'fly' ? 30 : 18 + Math.random() * 14,
-          drift: Math.random() * 90 - 45,
-        },
-      ];
-      this.changed();
-      this.after(kind === 'fly' ? 1800 : 1100, () => {
-        this.bits = this.bits.filter((one) => one.id !== bit);
-        this.changed();
-      });
+      this.bits = this.bits.slice(1 - MAX_BITS);
+      this.toss(at, kind, bit);
     });
+  }
+
+  private toss(at: Point, kind: Bit['kind'], id = ++this.count) {
+    this.bits = [
+      ...this.bits,
+      {
+        ...at,
+        id,
+        kind,
+        size: kind === 'fly' ? 30 : 18 + Math.random() * 14,
+        drift: Math.random() * 90 - 45,
+      },
+    ];
+    this.changed();
+    this.after(kind === 'fly' ? 1800 : 1100, () => {
+      this.bits = this.bits.filter((one) => one.id !== id);
+      this.changed();
+    });
+  }
+
+  private scatterWool(id: string) {
+    const actor = this.flock.find(id);
+    if (!actor || this.input?.calm) return;
+    const { x, y, size } = this.flock.where(actor);
+    const middle = y - (size * 0.5 * UNIT.x) / UNIT.y;
+    for (const side of [-7, 0, 7]) {
+      this.toss({ x: x + side, y: middle - Math.random() * 3 }, 'wool');
+    }
   }
 
   private arrived(id: string) {
     this.move(id, 'hop');
-    if (id === this.input?.myId) this.finishArrivals();
+    const { myId } = this.input!;
+    if (this.newcomers.delete(id)) {
+      this.say(id, '안녕!', 1800);
+      if (myId && myId !== id) this.say(myId, '왔다!', 1800);
+    }
+    if (id === myId) this.finishArrivals();
   }
 
   private finishArrivals() {

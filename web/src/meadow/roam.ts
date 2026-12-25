@@ -77,7 +77,7 @@ const endsOverlapped = (path: Path, others: Path[]) =>
 export const playSize = (y: number, layout: Layout) =>
   (31 + (y - 40) * 0.3) * GROUND[layout].zoom;
 
-function pathTo(
+export function pathTo(
   walker: Walker,
   to: Place,
   now: number,

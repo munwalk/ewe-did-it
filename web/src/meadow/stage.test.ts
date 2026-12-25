@@ -292,3 +292,75 @@ it('친구 양을 흔들면 장난으로 센다. 내 양은 세지 않는다', (
   shake('a');
   expect(played).toHaveBeenCalledWith('shake');
 });
+
+const receive = (flock: Sheep[], calm = false) =>
+  stage.update({
+    sheep: flock,
+    myId: 'me',
+    slots: slots('phone', flock.length),
+    layout: 'phone',
+    calm,
+  });
+
+it('새 친구는 가까운 옆 화면 밖에서 걸어 들어와 인사한다', () => {
+  const me = sheep('me', 'fluffy');
+  open([me]);
+  expect(stage.flock.find('me')!.path.ms).toBe(0);
+  receive([me, sheep('a', 'fluffy')]);
+  // 두 마리일 때 친구 자리는 왼쪽이다
+  expect(at('a').x).toBeLessThan(0);
+  expect(said('a')).toBeUndefined();
+  for (let i = 0; i < 80 && !said('a'); i++) vi.advanceTimersByTime(100);
+  expect(at('a')).toEqual(slots('phone', 2)[1]);
+  expect([said('a'), said('me')]).toEqual(['안녕!', '왔다!']);
+});
+
+it('놀고 있을 때 새 친구가 와도 다른 양의 걸음을 끊지 않는다', () => {
+  const flock = [sheep('me', 'fluffy'), sheep('a', 'fluffy')];
+  open(flock);
+  stage.flock.play();
+  vi.advanceTimersByTime(1500);
+  const paths = stage.flock.actors.map(({ path }) => path);
+  receive([...flock, sheep('b', 'fluffy')]);
+  expect(stage.flock.actors.slice(0, 2).map(({ path }) => path)).toEqual(paths);
+  const { x } = at('b');
+  expect(x < 0 || x > 100).toBe(true);
+  for (let i = 0; i < 80 && !said('b'); i++) vi.advanceTimersByTime(100);
+  expect(said('b')).toBe('안녕!');
+  expect(at('b').x).toBeGreaterThan(0);
+  expect(at('b').x).toBeLessThan(100);
+});
+
+it('움직임 줄이기에서는 새 친구가 바로 자리에 있다', () => {
+  const me = sheep('me', 'fluffy');
+  open([me], true);
+  receive([me, sheep('a', 'fluffy')], true);
+  expect(at('a')).toEqual(slots('phone', 2)[1]);
+  expect(said('a')).toBe('안녕!');
+});
+
+it('혼자 있으면 4초 뒤에 친구를 한 번 찾는다', () => {
+  localStorage.setItem('ewe:held', '1');
+  open([sheep('me', 'fluffy')]);
+  stage.enter();
+  vi.advanceTimersByTime(3900);
+  expect(said('me')).toBeUndefined();
+  vi.advanceTimersByTime(200);
+  expect(said('me')).toBe('친구들은 언제 와?');
+  expect(stage.flock.mode).toBe('line');
+  vi.advanceTimersByTime(4000);
+  expect(said('me')).toBeUndefined();
+  expect(stage.flock.mode).toBe('play');
+});
+
+it('다 같이 했으면 차례로 뛰고 털이 세 개씩 날린다', () => {
+  open([sheep('me', 'fluffy'), sheep('a', 'fluffy'), sheep('b', 'shorn')]);
+  stage.party();
+  vi.advanceTimersByTime(300);
+  expect(stage.bits).toHaveLength(9);
+  expect([said('me'), said('a'), said('b')]).toEqual([
+    '다 했다!',
+    undefined,
+    '우리 최고!',
+  ]);
+});

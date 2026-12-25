@@ -11,7 +11,9 @@ import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
 import { counted } from '../ui/korean';
-import { reasonOf } from '../ui/reason';
+import { isTrouble, reasonOf } from '../ui/reason';
+import { ShareButton } from '../ui/ShareButton';
+import { PC, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
 import { AskSheet } from './AskSheet';
 import { InviteSheet, seatsLeft } from './InviteSheet';
@@ -21,6 +23,7 @@ import { seatOrder } from './seatOrder';
 import { SettingsSheet } from './SettingsSheet';
 import { TopBar } from './TopBar';
 import { TubSheet } from './TubSheet';
+import { useParty } from './useParty';
 import type { Room, RoomData } from './useRoom';
 
 type OpenSheet =
@@ -33,6 +36,10 @@ interface MeadowScreenProps {
   stage: Stage;
   /** 남은 자리 */
   left: number;
+  /** 방 정보를 다시 받지 못하고 있다 */
+  offline: boolean;
+  /** 버튼 위에 잠깐 보여줄 글 */
+  notice: string;
   onNotice: (text: string) => void;
   /** 구경하던 사람이 양을 넣으려고 할 때 */
   onJoin: () => void;
@@ -40,13 +47,15 @@ interface MeadowScreenProps {
 }
 
 export function MeadowScreen(props: MeadowScreenProps) {
-  const { code, data, room, stage, left, onNotice, onJoin, children } = props;
+  const { code, data, room, stage, left, offline, notice } = props;
+  const { onNotice, onJoin, children } = props;
   const { view, info } = data;
   const { load, change, setAway } = room;
   const { me } = view;
   const mySheep = view.sheep.find(({ id }) => id === me?.sheepId);
   const [sheet, setSheet] = useState<OpenSheet>();
   const [bather, setBather] = useState<Bather>();
+  const pc = useMedia(PC);
   const closeSheet = useCallback(() => setSheet(undefined), []);
 
   const [hut, setHut] = useState<HutTab>();
@@ -80,6 +89,12 @@ export function MeadowScreen(props: MeadowScreenProps) {
   const [checkin, checkingIn] = useOnce(
     useCallback(async () => {
       onNotice('');
+      // 나중에 몰래 보내지 않는다. 그 사이에 날짜가 바뀔 수 있다
+      if (offline) {
+        stage.notYet();
+        void load();
+        return;
+      }
       try {
         const { state } = await api.checkin(code);
         change((now) => changeMine(now, { checkedInToday: true }));
@@ -88,10 +103,11 @@ export function MeadowScreen(props: MeadowScreenProps) {
         change((now) => changeMine(now, { state }));
         stage.cheer();
       } catch (cause) {
-        onNotice((cause as Error).message);
+        if (isTrouble(cause)) stage.notYet();
+        else onNotice(reasonOf(cause));
       }
       await load();
-    }, [code, load, change, stage, onNotice]),
+    }, [code, offline, load, change, stage, onNotice]),
   );
 
   /** 했다고 하면 그때 인증한다. 욕탕에서 그만둬도 인증은 된 것이다 */
@@ -168,12 +184,18 @@ export function MeadowScreen(props: MeadowScreenProps) {
     [change, load],
   );
 
-  const [medals, closeMedals] = useNewMedals(
-    code,
-    stage,
-    me,
-    !covered && !sheet && !checkingIn,
-  );
+  useEffect(() => {
+    if (offline) stage.loseTouch();
+  }, [stage, offline]);
+
+  const idle = !covered && !sheet && !checkingIn;
+  const allDone =
+    me !== null &&
+    view.sheep.length > 1 &&
+    view.sheep.every(({ checkedInToday }) => checkedInToday);
+  const party = useParty(code, stage, allDone, idle);
+  // 메달은 축하가 끝난 다음에 보여준다
+  const [medals, closeMedals] = useNewMedals(code, stage, me, idle && !party);
 
   const things: ThingMenu = {};
   const menu: MenuItem[] = [];
@@ -245,6 +267,14 @@ export function MeadowScreen(props: MeadowScreenProps) {
         hasNews={me !== null && me.unseenNews > 0}
       />
       <div className="actions">
+        <p className="notice" role="status">
+          {notice || (offline && '인터넷이 끊겼어요. 다시 연결하는 중이에요')}
+        </p>
+        {!pc && me && view.sheep.length === 1 && (
+          <ShareButton code={code} name={view.room.name} look="white">
+            친구 부르기
+          </ShareButton>
+        )}
         {me ? (
           <button
             type="button"

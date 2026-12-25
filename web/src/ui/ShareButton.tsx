@@ -2,9 +2,17 @@ import { useCallback, useState } from 'react';
 import { copyText } from './copyText';
 import { useOnce } from './useOnce';
 
+interface ShareButtonProps {
+  code: string;
+  name: string;
+  children: string;
+  look?: 'primary' | 'white';
+}
+
 /** 방 주소를 보낸다. 되찾기 링크의 토큰은 절대 넣지 않는다 */
-export function ShareButton({ code, name }: { code: string; name: string }) {
-  const [label, setLabel] = useState('단톡방에 링크 보내기');
+export function ShareButton(props: ShareButtonProps) {
+  const { code, name, children, look = 'primary' } = props;
+  const [result, setResult] = useState<string>();
 
   const [share] = useOnce(
     useCallback(async () => {
@@ -17,7 +25,7 @@ export function ShareButton({ code, name }: { code: string; name: string }) {
           if ((cause as Error).name === 'AbortError') return;
         }
       }
-      setLabel(
+      setResult(
         (await copyText(url))
           ? '링크를 복사했어요'
           : '주소창의 주소를 보내 주세요',
@@ -28,10 +36,10 @@ export function ShareButton({ code, name }: { code: string; name: string }) {
   return (
     <button
       type="button"
-      className="button primary"
+      className={`button ${look}`}
       onClick={() => void share()}
     >
-      <span role="status">{label}</span>
+      <span aria-live="polite">{result ?? children}</span>
     </button>
   );
 }

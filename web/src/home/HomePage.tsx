@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 import type { SheepState } from '../api';
 import { SheepSprite } from '../sheep/SheepSprite';
 import type { Item, SpritePose } from '../sheep/sprites';
@@ -68,7 +69,9 @@ const STANDING: HomeSheep[] = [
 ];
 
 export function HomePage() {
-  const [making, setMaking] = useState(false);
+  // 꽉 찬 방에서 "새 방 만들기"를 누르면 바로 방 만들기로 온다
+  const { state } = useLocation() as { state: { making?: boolean } | null };
+  const [making, setMaking] = useState(state?.making ?? false);
 
   useEffect(() => {
     document.title = '우리 양떼';

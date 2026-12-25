@@ -133,13 +133,6 @@ it('내 양이 없으면 양 만들기가 먼저 나오고, 구경만 할 수도
   expect(await button('양 데려오기')).toBeTruthy();
 });
 
-it('5명이 넘는 옛날 방도 열린다. 자리가 있는 양까지만 보인다', async () => {
-  room(7);
-  open(`/r/${CODE}`);
-  expect(await screen.findByText(/구경만 할 수 있어요/)).toBeTruthy();
-  expect(screen.getAllByRole('listitem')).toHaveLength(5);
-});
-
 it('5명이 넘는 옛날 방에서도 내 양은 꼭 보인다', async () => {
   room(7, 6);
   open(`/r/${CODE}`);
@@ -147,11 +140,25 @@ it('5명이 넘는 옛날 방에서도 내 양은 꼭 보인다', async () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(5);
 });
 
-it('5명이 차면 구경만 할 수 있다', async () => {
+it('5명이 찬 방의 링크를 열면 바로 알려주고 새 방으로 이어준다', async () => {
   room(5);
   open(`/r/${CODE}`);
-  expect(await screen.findByText(/구경만 할 수 있어요/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '나도 양 넣기' })).toBeNull();
+  expect(await screen.findByText('방이 꽉 찼어요')).toBeTruthy();
+  expect(screen.queryByLabelText(/이름/)).toBeNull();
+  await userEvent.click(screen.getByRole('link', { name: '새 방 만들기' }));
+  expect(await screen.findByLabelText(/방 이름/)).toBeTruthy();
+});
+
+it('이름을 적는 사이에 방이 차면 꽉 찼다고 알려준다', async () => {
+  replies['/sheep'] = () => {
+    room(5);
+    return json({ code: 'ROOM_FULL', message: '다섯 마리가 다 찼어요' }, 409);
+  };
+  open(`/r/${CODE}`);
+  await userEvent.type(await screen.findByLabelText(/이름/), '선장');
+  await userEvent.type(screen.getByLabelText(/목표/), '운동');
+  await userEvent.click(await button('양 데려오기'));
+  expect(await screen.findByText('방이 꽉 찼어요')).toBeTruthy();
 });
 
 it('방이 꽉 차도 내 양이 있으면 인증할 수 있다', async () => {
@@ -162,7 +169,7 @@ it('방이 꽉 차도 내 양이 있으면 인증할 수 있다', async () => {
 });
 
 it('양은 서버가 준 순서대로 자리에 놓인다', async () => {
-  room(5);
+  room(5, 0);
   open(`/r/${CODE}`);
   await button(/양0/);
   const names = screen
@@ -186,12 +193,12 @@ it('인증을 연달아 눌러도 요청은 한 번이고, 끝나면 버튼이 �
   expect(posts('/me/checkin')).toHaveLength(1);
 });
 
-it('인증에 실패하면 이유를 알려주고 다시 누를 수 있다', async () => {
+it('인증을 못 보내면 한 것으로 바꾸지 않고 다시 누를 수 있다', async () => {
   room(2, 0);
   replies['/me/checkin'] = () => Promise.reject(new TypeError('offline'));
   open(`/r/${CODE}`);
   await userEvent.click(await button('오늘 했어요'));
-  expect(await screen.findByText(/연결이 끊겼어요/)).toBeTruthy();
+  expect(await screen.findByText('잠깐만, 아직 안 돼!')).toBeTruthy();
   await userEvent.click(await button('오늘 했어요'));
   expect(posts('/me/checkin')).toHaveLength(2);
 });
@@ -339,12 +346,12 @@ it('되찾다가 연결이 끊기면 같은 링크로 다시 해볼 수 있다',
   expect(await button('오늘 했어요')).toBeTruthy();
 });
 
-it('없는 방이면 첫 화면으로 가는 길을 준다', async () => {
+it('없는 방이면 새 방을 만들게 해준다', async () => {
   replies[`/rooms/${CODE}`] = () =>
     json({ code: 'ROOM_NOT_FOUND', message: '없는 방이에요' }, 404);
   open(`/r/${CODE}`);
-  expect(await screen.findByText('없는 방이에요')).toBeTruthy();
-  expect(screen.getByRole('link', { name: /첫 화면/ })).toBeTruthy();
+  expect(await screen.findByText('방을 못 찾았어요')).toBeTruthy();
+  expect(screen.getByRole('link', { name: '새 방 만들기' })).toBeTruthy();
 });
 
 it('다섯 명이 다 차면 메뉴에 친구 부르기가 없다', async () => {
@@ -649,3 +656,73 @@ it('배지가 처음 생긴 날에는 받은 메달을 한 번에 알린다', as
   await new Promise((resolve) => setTimeout(resolve, 1700));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('들판을 처음부터 못 불러오면 없는 방이라고 하지 않고 다시 해보게 한다', async () => {
+  const path = `GET /api/rooms/${CODE}`;
+  replies[path] = () =>
+    json({ code: 'SERVER_ERROR', message: '서버 오류' }, 500);
+  room(2, 0);
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('잠깐 문제가 생겼어요')).toBeTruthy();
+  delete replies[path];
+  await userEvent.click(await button('다시 해보기'));
+  expect(await button('오늘 했어요')).toBeTruthy();
+});
+
+const comeBack = () => document.dispatchEvent(new Event('visibilitychange'));
+
+it('들판을 보다가 끊기면 들판은 두고 알려주고, 돌아오면 사라진다', async () => {
+  const path = `GET /api/rooms/${CODE}`;
+  const offline = '인터넷이 끊겼어요. 다시 연결하는 중이에요';
+  room(2, 0);
+  open(`/r/${CODE}`);
+  await button('오늘 했어요');
+  replies[path] = () => Promise.reject(new TypeError('offline'));
+  comeBack();
+  expect(await screen.findByText(offline)).toBeTruthy();
+  expect(screen.getByText('어? 안 들려...')).toBeTruthy();
+
+  await userEvent.click(await button('오늘 했어요'));
+  expect(await screen.findByText('잠깐만, 아직 안 돼!')).toBeTruthy();
+  delete replies[path];
+  comeBack();
+  await waitFor(() => expect(screen.queryByText(offline)).toBeNull());
+  // 끊겼을 때 누른 것을 나중에 보내지 않는다
+  expect(posts('/me/checkin')).toHaveLength(0);
+  expect(await button('오늘 했어요')).toBeTruthy();
+});
+
+it('혼자 있으면 버튼으로 바로 친구를 부른다. 두 명이면 없다', async () => {
+  const user = userEvent.setup();
+  room(1, 0);
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('친구를 기다리는 중이에요')).toBeTruthy();
+  await user.click(await button('친구 부르기'));
+  expect(await button('링크를 복사했어요')).toBeTruthy();
+  expect(await navigator.clipboard.readText()).toBe(
+    `${window.location.origin}/r/${CODE}`,
+  );
+  room(2, 0);
+  comeBack();
+  await screen.findByText('두 명 중 아직 아무도 안 했어요');
+  expect(screen.queryByRole('button', { name: /링크를 복사/ })).toBeNull();
+});
+
+it('다 같이 한 날은 하루에 한 번만 축하하고, 메달은 그다음에 보여준다', async () => {
+  localStorage.clear();
+  room(3, 0, true);
+  for (const one of view.sheep) one.checkedInToday = true;
+  view.me!.newMedals = [{ key: 'checkin', tier: 1, step: 10 }];
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('다 했다!', {}, popup)).toBeTruthy();
+  expect(await screen.findByText('우리 최고!')).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    await screen.findByText('동메달을 받았어요!', {}, { timeout: 5000 }),
+  ).toBeTruthy();
+
+  cleanup();
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('동메달을 받았어요!', {}, popup)).toBeTruthy();
+  expect(screen.queryByText('다 했다!')).toBeNull();
+}, 12_000);

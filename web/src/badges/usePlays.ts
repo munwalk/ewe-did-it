@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { api, type Play } from '../api';
 import type { Stage } from '../meadow/stage';
-
-const seoulDay = () =>
-  new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+import { seoulDay } from '../ui/seoulDay';
 
 /**
  * 쓰다듬기와 흔들기를 하루에 한 번만 서버에 알린다. 실패하면 조용히 넘어가고

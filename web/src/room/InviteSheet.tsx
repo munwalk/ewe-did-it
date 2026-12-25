@@ -18,7 +18,9 @@ export function InviteSheet(props: InviteSheetProps) {
       <p className="card-text">
         {seatsLeft(left)}. 링크를 보내면 바로 들어올 수 있어요
       </p>
-      <ShareButton code={code} name={roomName} />
+      <ShareButton code={code} name={roomName}>
+        단톡방에 링크 보내기
+      </ShareButton>
     </Sheet>
   );
 }

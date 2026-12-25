@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { addHistory, enter, seedRoom } from './seed';
+import { addHistory, addSheep, enter, seedRoom } from './seed';
 import { test } from './test';
 
 const SHOTS = 'screenshots';
@@ -97,8 +97,44 @@ test('다른 양이 있으면 바꿀지 물어본다', async ({ page }) => {
 
 test('없는 방', async ({ page }) => {
   await page.goto('/r/nope');
-  await expect(page.getByText('없는 방이에요')).toBeVisible();
+  await expect(page.getByText('방을 못 찾았어요')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/no-room.png` });
+});
+
+test('꽉 찬 방의 링크를 열면 바로 새 방으로 이어준다', async ({ page }) => {
+  const { code } = await seedRoom(5);
+  await page.goto(`/r/${code}`);
+  await expect(page.getByText('방이 꽉 찼어요')).toBeVisible();
+  await page.getByRole('link', { name: '새 방 만들기' }).click();
+  await expect(page.getByLabel('방 이름')).toBeVisible();
+});
+
+test('혼자 있다가 친구가 걸어 들어오고, 끊겼다가 돌아온다', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const room = await seedRoom(1);
+  await enter(page, room);
+  await page.goto(`/r/${room.code}`);
+  await expect(page.getByRole('button', { name: '친구 부르기' })).toBeVisible();
+  await expect(page.locator('.actor')).toHaveCount(1);
+  await addSheep(room.code);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(page.getByText('왔다!')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: '친구 부르기' })).toHaveCount(
+    0,
+  );
+
+  const offline = page.getByText('인터넷이 끊겼어요');
+  await page.context().setOffline(true);
+  await expect(offline).toBeVisible();
+  await page.getByRole('button', { name: '오늘 했어요' }).click();
+  await expect(page.getByText('잠깐만, 아직 안 돼!')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(offline).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole('button', { name: '오늘 했어요' })).toBeEnabled();
 });
 
 /** 양의 등 한가운데 */

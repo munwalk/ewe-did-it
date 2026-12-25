@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { api, type ApiError } from '../api';
 import { Stage } from '../meadow/stage';
 import { Sheet } from '../ui/Sheet';
@@ -7,9 +6,13 @@ import { useOnce } from '../ui/useOnce';
 import { JoinScreen } from './JoinScreen';
 import { LinkScreen } from './LinkScreen';
 import { MeadowScreen } from './MeadowScreen';
+import { FullScreen, LostScreen, TroubleScreen } from './ProblemScreen';
 import { useRoom } from './useRoom';
 
 const MAX_SHEEP = 5;
+/** 새 친구가 들어왔는지 보는 간격. 끊겼으면 더 자주 본다 */
+const REFRESH_MS = 30_000;
+const RETRY_MS = 5000;
 
 type OpenSheet =
   | { type: 'replace'; token: string }
@@ -79,11 +82,26 @@ export function RoomPage({ code }: { code: string }) {
     // 이미 방을 보고 있는 탭에 되찾기 링크를 붙여 넣은 경우
     window.addEventListener('hashchange', enter);
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
     return () => {
       window.removeEventListener('hashchange', enter);
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', refresh);
     };
   }, [load, recover]);
+
+  useEffect(() => {
+    if (loadError?.code === 'ROOM_NOT_FOUND') return;
+    const timer = setInterval(
+      () => {
+        if (document.visibilityState === 'visible') void load();
+      },
+      loadError ? RETRY_MS : REFRESH_MS,
+    );
+    return () => clearInterval(timer);
+  }, [load, loadError]);
 
   const roomName = data?.view.room.name;
   useEffect(() => {
@@ -147,32 +165,19 @@ export function RoomPage({ code }: { code: string }) {
 
   if (!data) {
     return (
-      <main className="screen">
-        <div className="scene" />
-        <div className="message">
-          {loadError ? (
-            <>
-              <h1>{loadError.message}</h1>
-              {loadError.code === 'ROOM_NOT_FOUND' ? (
-                <Link className="button primary" to="/">
-                  첫 화면으로 가기
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="button primary"
-                  onClick={() => void load()}
-                >
-                  다시 불러오기
-                </button>
-              )}
-            </>
-          ) : (
-            <p>양들을 부르는 중이에요</p>
-          )}
-        </div>
+      <>
+        {!loadError ? (
+          <main className="screen">
+            <div className="scene" />
+            <p className="message">양들을 부르는 중이에요</p>
+          </main>
+        ) : loadError.code === 'ROOM_NOT_FOUND' ? (
+          <LostScreen />
+        ) : (
+          <TroubleScreen onRetry={() => void load()} />
+        )}
         {dialogs}
-      </main>
+      </>
     );
   }
 
@@ -191,7 +196,15 @@ export function RoomPage({ code }: { code: string }) {
     );
   }
 
-  if (!view.me && left > 0 && !looking) {
+  if (!view.me && !looking) {
+    if (left <= 0) {
+      return (
+        <>
+          <FullScreen />
+          {dialogs}
+        </>
+      );
+    }
     return (
       <>
         <JoinScreen
@@ -201,7 +214,9 @@ export function RoomPage({ code }: { code: string }) {
           onOutdated={outdated}
           onLook={() => setLooking(true)}
         />
-        <Notice text={notice} />
+        <p className="notice" role="status">
+          {notice}
+        </p>
         {dialogs}
       </>
     );
@@ -214,19 +229,12 @@ export function RoomPage({ code }: { code: string }) {
       room={room}
       stage={stage}
       left={left}
+      offline={loadError !== undefined}
+      notice={notice}
       onNotice={setNotice}
       onJoin={() => setLooking(false)}
     >
-      <Notice text={notice} />
       {dialogs}
     </MeadowScreen>
-  );
-}
-
-function Notice({ text }: { text: string }) {
-  return (
-    <p className="notice" role="status">
-      {text}
-    </p>
   );
 }

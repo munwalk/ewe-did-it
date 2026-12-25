@@ -107,6 +107,13 @@ export async function addHistory(
         [code, count],
       );
     }
+    // 메달 알림이 화면을 가리지 않게 다 본 것으로 한다
+    await db.query(
+      `UPDATE sheep SET medals_seen =
+         '{"checkin":3,"shear":3,"knit":3,"gift":3}'
+       WHERE room_id = (SELECT id FROM rooms WHERE code = $1)`,
+      [code],
+    );
   } finally {
     await db.end();
   }
