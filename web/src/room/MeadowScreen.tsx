@@ -1,5 +1,9 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { api, type RoomView, type Sheep } from '../api';
+import { api, type BadgeKey, type RoomView, type Sheep } from '../api';
+import { BadgeSheet } from '../badges/BadgeSheet';
+import { MedalPopup } from '../badges/MedalPopup';
+import { useNewMedals } from '../badges/useNewMedals';
+import { usePlays } from '../badges/usePlays';
 import { BathScreen, type Bather } from '../bath/BathScreen';
 import { HutScreen, type HutTab } from '../hut/HutScreen';
 import { Meadow } from '../meadow/Meadow';
@@ -19,7 +23,8 @@ import { TopBar } from './TopBar';
 import { TubSheet } from './TubSheet';
 import type { Room, RoomData } from './useRoom';
 
-type OpenSheet = 'menu' | 'invite' | 'news' | 'settings' | 'ask' | 'tub';
+type OpenSheet =
+  'menu' | 'invite' | 'news' | 'settings' | 'ask' | 'tub' | 'badges';
 
 interface MeadowScreenProps {
   code: string;
@@ -48,6 +53,9 @@ export function MeadowScreen(props: MeadowScreenProps) {
 
   const covered = bather !== undefined || hut !== undefined;
   useEffect(() => setAway(covered), [setAway, covered]);
+
+  const [badge, setBadge] = useState<BadgeKey>('checkin');
+  usePlays(code, stage, me !== null, load);
 
   /** 내 양이면 했는지 먼저 묻는다 */
   const putInTub = useCallback(
@@ -160,6 +168,13 @@ export function MeadowScreen(props: MeadowScreenProps) {
     [change, load],
   );
 
+  const [medals, closeMedals] = useNewMedals(
+    code,
+    stage,
+    me,
+    !covered && !sheet && !checkingIn,
+  );
+
   const things: ThingMenu = {};
   const menu: MenuItem[] = [];
   const add = (kind: ThingKind, label: string, item: MenuItem) => {
@@ -186,6 +201,13 @@ export function MeadowScreen(props: MeadowScreenProps) {
         ? '/objects/mailbox_new.webp'
         : '/objects/mailbox.webp',
       onOpen: () => setSheet('news'),
+    });
+    add('tree', '배지 나무', {
+      name: '배지',
+      note:
+        me.medals > 0 ? `메달 ${me.medals}개 받았어요` : '아직 메달이 없어요',
+      image: '/objects/badge_tree.webp',
+      onOpen: () => setSheet('badges'),
     });
     things.tub = { label: '목욕통', onOpen: () => setSheet('tub') };
   }
@@ -266,6 +288,20 @@ export function MeadowScreen(props: MeadowScreenProps) {
           sheep={mySheep}
           onSaved={saved}
           onClose={closeSheet}
+        />
+      )}
+      {sheet === 'badges' && (
+        <BadgeSheet code={code} start={badge} onClose={closeSheet} />
+      )}
+      {medals && !covered && !sheet && (
+        <MedalPopup
+          medals={medals}
+          onShowAll={() => {
+            setBadge(medals.at(-1)!.key);
+            closeMedals();
+            setSheet('badges');
+          }}
+          onClose={closeMedals}
         />
       )}
       {sheet === 'tub' && me && (

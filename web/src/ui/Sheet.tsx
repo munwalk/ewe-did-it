@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useId } from 'react';
-import { useDialog } from './useDialog';
+import { type ReactNode, useId } from 'react';
+import { useDialog, useDismissOutside } from './useDialog';
 
 interface SheetProps {
   title: string;
@@ -11,21 +11,9 @@ interface SheetProps {
 /** 아래에서 올라온 창 */
 export function Sheet({ title, onDismiss, children }: SheetProps) {
   const dialog = useDialog(onDismiss);
-  const { ref } = dialog;
   const titleId = useId();
 
-  useEffect(() => {
-    const box = ref.current!;
-    const dismissOutside = (event: MouseEvent) => {
-      // 바깥을 눌러도 창의 안쪽 여백을 눌러도 target은 창이라 좌표로 가른다
-      if (event.target !== box || event.detail === 0) return;
-      const { left, right, top, bottom } = box.getBoundingClientRect();
-      const { clientX: x, clientY: y } = event;
-      if (x < left || x > right || y < top || y > bottom) onDismiss();
-    };
-    box.addEventListener('click', dismissOutside);
-    return () => box.removeEventListener('click', dismissOutside);
-  }, [ref, onDismiss]);
+  useDismissOutside(dialog.ref, onDismiss);
 
   return (
     <dialog {...dialog} className="card sheet" aria-labelledby={titleId}>

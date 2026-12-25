@@ -3,6 +3,7 @@ import { api, type News, type Sheep } from '../api';
 import type { SheepInfo } from '../sheep/info';
 import { itemName } from '../sheep/sprites';
 import { object, who } from '../ui/korean';
+import { Loading } from '../ui/Loading';
 import { Sheet } from '../ui/Sheet';
 import { PC, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
@@ -59,21 +60,10 @@ export function NewsSheet(props: NewsSheetProps) {
             ? '내가 없는 동안 있었던 일'
             : '아직 소식이 없어요. 친구가 씻겨주거나 옷을 선물하면 여기에 떠요'}
         </p>
-      ) : error ? (
-        <>
-          <p className="card-text" role="alert">
-            {error}
-          </p>
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void load()}
-          >
-            다시 해보기
-          </button>
-        </>
       ) : (
-        <p className="card-text">소식을 가져오는 중이에요</p>
+        <Loading error={error} onRetry={() => void load()}>
+          소식을 가져오는 중이에요
+        </Loading>
       )}
       {news && news.length > 0 && (
         <ul className="rows">

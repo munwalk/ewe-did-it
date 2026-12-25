@@ -49,6 +49,9 @@ function room(count: number, me: number | null = null, checkedIn = false) {
             checkedInToday: checkedIn,
             fur: 0,
             unseenNews: 0,
+            medals: 0,
+            newMedals: [],
+            firstMedals: false,
           },
   };
 }
@@ -594,4 +597,55 @@ it('다 자란 털을 깎고, 옷을 입었다 벗는다', async () => {
   expect(await button('겨자 목도리, 입기')).toBeTruthy();
   await userEvent.click(await button('나가기'));
   expect(await button('메뉴')).toBeTruthy();
+});
+
+const STEPS = { shear: [1, 3, 5], checkin: [10, 20, 30] };
+const seenMedals = () => posts('/badges/seen').map(({ body }) => body);
+const noContent = () => new Response(null, { status: 204 });
+const popup = { timeout: 3000 };
+
+it('메달을 받으면 한 번 크게 알리고 배지 창으로 이어진다', async () => {
+  room(2, 0);
+  Object.assign(view.me!, {
+    medals: 3,
+    newMedals: [{ key: 'shear', tier: 2, step: 3 }],
+  });
+  replies['/badges/seen'] = noContent;
+  replies['GET /api/rooms/' + CODE + '/me/badges'] = () =>
+    json({
+      badges: [
+        { key: 'checkin', count: 9, steps: STEPS.checkin, tier: 0 },
+        { key: 'shear', count: 3, steps: STEPS.shear, tier: 2 },
+      ],
+    });
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('은메달을 받았어요!', {}, popup)).toBeTruthy();
+  expect(screen.getByText('내 양 털 깎기 3번')).toBeTruthy();
+  expect(seenMedals()).toEqual([]);
+  await userEvent.click(await button('배지 보기'));
+  expect(seenMedals()).toEqual([{ tiers: { shear: 2 } }]);
+  expect(await screen.findByText('금메달까지 2번')).toBeTruthy();
+  await userEvent.click(await button(/^오늘 했어요 ?9.10번/));
+  expect(screen.getByText('동메달까지 1번')).toBeTruthy();
+});
+
+it('배지가 처음 생긴 날에는 받은 메달을 한 번에 알린다', async () => {
+  room(2, 0);
+  Object.assign(view.me!, {
+    firstMedals: true,
+    newMedals: [
+      { key: 'checkin', tier: 1, step: 10 },
+      { key: 'checkin', tier: 2, step: 20 },
+      { key: 'shear', tier: 1, step: 1 },
+    ],
+  });
+  replies['/badges/seen'] = noContent;
+  open(`/r/${CODE}`);
+  expect(
+    await screen.findByText('메달 3개를 받았어요!', {}, popup),
+  ).toBeTruthy();
+  await userEvent.click(await button('좋아!'));
+  expect(seenMedals()).toEqual([{ tiers: { checkin: 2, shear: 1 } }]);
+  await new Promise((resolve) => setTimeout(resolve, 1700));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

@@ -254,3 +254,41 @@ it('깨끗한 내 양은 집으로 데려간다', () => {
   stage.press('me');
   expect(brought).toHaveLength(1);
 });
+
+it('0.5초 넘게 문지르면 쓰다듬은 것으로 센다', () => {
+  open([sheep('me', 'fluffy')]);
+  const played = vi.fn();
+  stage.whenPlayed(played);
+  const rub = (ms: number) => {
+    const { x, y } = back('me');
+    stage.hand.down('me', { x, y });
+    stage.hand.move('me', { x: x + 6, y });
+    vi.advanceTimersByTime(ms);
+    stage.hand.up('me');
+    vi.advanceTimersByTime(1000);
+  };
+  rub(300);
+  expect(played).not.toHaveBeenCalled();
+  rub(600);
+  expect(played.mock.calls).toEqual([['pet']]);
+});
+
+it('친구 양을 흔들면 장난으로 센다. 내 양은 세지 않는다', () => {
+  open([sheep('me', 'fluffy'), sheep('a', 'fluffy')]);
+  const played = vi.fn();
+  stage.whenPlayed(played);
+  const shake = (id: string) => {
+    const { x, y } = back(id);
+    stage.hand.down(id, { x, y });
+    vi.advanceTimersByTime(300);
+    for (let i = 0; i < 12; i++) {
+      stage.hand.move(id, { x: x + (i % 2 ? -25 : 25), y });
+      vi.advanceTimersByTime(130);
+    }
+    stage.hand.up(id);
+  };
+  shake('me');
+  expect(played).not.toHaveBeenCalled();
+  shake('a');
+  expect(played).toHaveBeenCalledWith('shake');
+});

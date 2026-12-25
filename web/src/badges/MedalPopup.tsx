@@ -1,0 +1,47 @@
+import type { Medal } from '../api';
+import { useDialog, useDismissOutside } from '../ui/useDialog';
+import { BADGES, medalName } from './badge';
+import { MedalImage } from './MedalImage';
+
+interface MedalPopupProps {
+  /** 두 개 이상이면 한 번에 알린다 */
+  medals: Medal[];
+  onShowAll: () => void;
+  onClose: () => void;
+}
+
+/** 메달을 받았을 때 가운데에 크게 */
+export function MedalPopup({ medals, onShowAll, onClose }: MedalPopupProps) {
+  const dialog = useDialog(onClose);
+  useDismissOutside(dialog.ref, onClose);
+  // 여러 개면 가장 좋은 메달을 보여준다
+  const best = medals.reduce((a, b) => (b.tier > a.tier ? b : a));
+  const { rule, unit } = BADGES[best.key];
+  return (
+    <dialog
+      {...dialog}
+      className="card sheet medal-popup"
+      aria-labelledby="medal-title"
+    >
+      <MedalImage badge={best.key} tier={best.tier} won />
+      <h2 id="medal-title">
+        {medals.length > 1
+          ? `메달 ${medals.length}개를 받았어요!`
+          : `${medalName(best.tier)}을 받았어요!`}
+      </h2>
+      <p>
+        {medals.length > 1
+          ? '그동안 한 것도 다 세어뒀어요'
+          : `${rule} ${best.step}${unit}`}
+      </p>
+      <div className="row">
+        <button type="button" className="button" onClick={onShowAll}>
+          배지 보기
+        </button>
+        <button type="button" className="button primary" onClick={onClose}>
+          좋아!
+        </button>
+      </div>
+    </dialog>
+  );
+}

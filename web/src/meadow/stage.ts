@@ -1,4 +1,4 @@
-import type { Sheep } from '../api';
+import type { Play, Sheep } from '../api';
 import { Flock } from './flock';
 import { isDirty, type Layout, type Place } from './geometry';
 import { type DropThing, Hand, type Point } from './hand';
@@ -25,6 +25,9 @@ export interface StageInput {
 
 /** 양을 욕조나 집에 데려갔을 때 */
 export type Bring = (id: string, thing: DropThing) => void;
+
+/** 하루에 한 번 배지로 세는 놀이를 했을 때 */
+export type Played = (kind: Play) => void;
 
 const HELD_BEFORE = 'ewe:held';
 const MAX_BITS = 12;
@@ -56,6 +59,7 @@ export class Stage {
   private readonly lines = new Lines();
   private arrivals: (() => void)[] = [];
   private bring: Bring = () => {};
+  private played: Played = () => {};
 
   constructor() {
     const changed = () => this.changed();
@@ -66,12 +70,14 @@ export class Stage {
         this.withSheep(id, ({ state }, mine) =>
           this.say(id, rubLine(mine, state, long), 2200),
         ),
+      onPetted: () => this.played('pet'),
       onRub: (id, at) => this.rubbed(id, at),
       onHold: (id) => this.lifted(id),
       onShake: (id) =>
-        this.withSheep(id, ({ state }, mine) =>
-          this.say(id, this.lines.next(mine, 'shake', state), 1300),
-        ),
+        this.withSheep(id, ({ state }, mine) => {
+          this.say(id, this.lines.next(mine, 'shake', state), 1300);
+          if (!mine) this.played('shake');
+        }),
       onLand: (id) =>
         this.withSheep(id, ({ state }, mine) => {
           this.move(id, 'hop');
@@ -98,6 +104,10 @@ export class Stage {
 
   whenBrought(bring: Bring) {
     this.bring = bring;
+  }
+
+  whenPlayed(played: Played) {
+    this.played = played;
   }
 
   update(input: StageInput) {

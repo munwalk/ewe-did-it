@@ -25,7 +25,43 @@ export interface Me {
   /** 털이 자란 칸. 7칸이면 깎는다. 7보다 클 수 있다 */
   fur: number;
   unseenNews: number;
+  /** 지금까지 받은 메달 수 */
+  medals: number;
+  /** 아직 축하를 안 본 메달 */
+  newMedals: Medal[];
+  /** 축하를 한 번도 안 봤다. 새 메달이 여러 개면 한 번에 알린다 */
+  firstMedals: boolean;
 }
+
+export type BadgeKey =
+  | 'checkin'
+  | 'wash_friend'
+  | 'bath'
+  | 'shear'
+  | 'pet'
+  | 'knit'
+  | 'gift'
+  | 'shake';
+
+export interface Medal {
+  key: BadgeKey;
+  /** 1은 동, 2는 은, 3은 금 */
+  tier: number;
+  /** 이 메달을 받는 횟수 */
+  step: number;
+}
+
+export interface Badge {
+  key: BadgeKey;
+  count: number;
+  /** 동, 은, 금을 받는 횟수 */
+  steps: number[];
+  /** 받은 메달 수 */
+  tier: number;
+}
+
+/** 하루 한 번만 세는 놀이. 쓰다듬기와 친구 양 흔들기 */
+export type Play = 'pet' | 'shake';
 
 export interface News {
   id: string;
@@ -154,6 +190,16 @@ export const api = {
     request<Closet>('POST', `${room(code)}/me/knits/${knitId}/gift`, {
       sheepId,
     }),
+
+  badges: (code: string) =>
+    request<{ badges: Badge[] }>('GET', `${room(code)}/me/badges`),
+
+  /** 축하를 본 메달. 배지마다 본 단계를 보낸다 */
+  markMedalsSeen: (code: string, tiers: Partial<Record<BadgeKey, number>>) =>
+    request<void>('POST', `${room(code)}/me/badges/seen`, { tiers }),
+
+  play: (code: string, kind: Play) =>
+    request<void>('POST', `${room(code)}/me/plays`, { kind }),
 
   recover: (code: string, token: string, replace: boolean) =>
     request<{ sheepId: string }>('POST', `${room(code)}/recover`, {

@@ -15,6 +15,8 @@ export interface HandEvents {
   onChange: () => void;
   /** 문지르기 시작했을 때, 그리고 오래 문질렀을 때 */
   onPet: (id: string, long: boolean) => void;
+  /** 0.5초 넘게 문지르고 손을 뗐을 때 */
+  onPetted: () => void;
   /** 55px 문지를 때마다 */
   onRub: (id: string, at: Point) => void;
   onHold: (id: string) => void;
@@ -32,6 +34,7 @@ const RUB_START = 10;
 const RUB_STEP = 55;
 const FLAP_MS = 260;
 const PET_END_MS = 700;
+const PET_MS = 500;
 const LAND_MS = 190;
 const MAX_TILT = 26;
 const SHAKE_TILT = 11;
@@ -47,6 +50,8 @@ interface Press {
   /** 지금까지 움직인 거리(px) */
   moved: number;
   sideways: number;
+  /** 문지르기 시작한 때 */
+  petAt: number;
   rubbed: number;
 }
 
@@ -84,6 +89,7 @@ export class Hand {
       phase: 'press',
       moved: 0,
       sideways: 0,
+      petAt: 0,
       rubbed: 0,
     };
     this.timer = setTimeout(() => this.hold(), HOLD_MS);
@@ -119,6 +125,7 @@ export class Hand {
     if (press.phase === 'pet') {
       clearInterval(this.flap);
       this.timer = setTimeout(() => this.endPet(), PET_END_MS);
+      if (Date.now() - press.petAt > PET_MS) this.events.onPetted();
     } else if (press.phase === 'hold') {
       this.letGo(press);
     }
@@ -144,6 +151,7 @@ export class Hand {
     clearTimeout(this.timer);
     const { actor } = press;
     press.phase = 'pet';
+    press.petAt = Date.now();
     this.swallowClick = true;
     this.flock.stop(actor);
     actor.busy = true;

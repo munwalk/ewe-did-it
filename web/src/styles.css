@@ -40,6 +40,7 @@ a {
 
 h1,
 h2,
+h3,
 p,
 ul {
   margin: 0;
@@ -967,6 +968,94 @@ form .recovery {
 .row-text small {
   display: block;
   font-size: 14px;
+}
+
+/* ---------- 배지 ---------- */
+
+.medal {
+  display: block;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.medal[data-won='false'] {
+  opacity: 0.32;
+  filter: grayscale(1);
+}
+
+.badge-detail {
+  margin-top: 8px;
+  padding: 14px 12px 12px;
+  border-radius: 22px;
+  background: #fbf3dd;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.badge-detail h3 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.badge-detail ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.badge-detail .medal {
+  width: 88px;
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.badge {
+  width: 100%;
+  padding: 6px 0 8px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  cursor: pointer;
+}
+
+.badge[aria-pressed='true'] {
+  background: #fbebc0;
+}
+
+.badge .medal {
+  width: 66px;
+  margin-bottom: 2px;
+}
+
+.badge b,
+.badge small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.medal-popup {
+  margin: auto;
+  padding-top: 24px;
+  text-align: center;
+}
+
+.medal-popup .medal {
+  width: 220px;
+  margin-bottom: 6px;
+}
+
+.medal-popup p {
+  margin: 4px 0 18px;
 }
 
 /* ---------- 들판의 물건 ---------- */
