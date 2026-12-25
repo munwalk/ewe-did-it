@@ -175,12 +175,14 @@ a {
   background-size: 100% 100%;
 }
 
-/* 걷는 그림은 8컷짜리다. 첫 컷만 쓴다 */
+/* 걷는 그림은 가로 6, 세로 4로 24컷이다. 첫 컷만 쓴다 */
 .layer.walk {
-  background-size: 800% 100%;
+  background-size: 600% 400%;
 }
 
 .flock {
+  /* 양끼리의 앞뒤가 제목이나 버튼까지 번지지 않게 한다 */
+  isolation: isolate;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -188,6 +190,7 @@ a {
 
 .sheep {
   position: absolute;
+  z-index: var(--z);
   aspect-ratio: 1;
 }
 
@@ -210,9 +213,10 @@ a {
 /* 이름표는 어느 양에도 가리지 않게 모든 양보다 위에 둔다 */
 .tag {
   position: absolute;
-  z-index: 1;
+  z-index: 101;
   width: max-content;
-  max-width: 48%;
+  /* 가장자리 양의 이름표도 배경 밖으로 나가지 않는 너비 */
+  max-width: min(48%, 100% - var(--reach));
   padding-top: 8px;
   transform: translateX(-50%);
   text-align: center;
@@ -433,9 +437,9 @@ a {
  */
 @media (min-aspect-ratio: 6/5) and (min-height: 500px) {
   .screen {
-    /* 화면이 배경보다 넓으면 배경을 키우고 위를 조금 더 자른다. 아래쪽 이름표가 버튼에 가리지 않는다 */
+    /* 화면이 배경보다 넓으면 배경을 키우고 위를 더 자른다. 아래쪽 이름표가 버튼에 가리지 않는다 */
     --scene-height: max(100dvh, 100vw * 1266 / 3510);
-    --cut: calc((var(--scene-height) - 100dvh) * 0.6);
+    --cut: calc((var(--scene-height) - 100dvh) * 0.8);
     max-width: none;
     height: 100dvh;
     overflow: clip;
@@ -492,9 +496,12 @@ a {
     width: var(--wide-width);
   }
 
-  /* 맨 왼쪽 양(x가 -42)의 이름표도 화면 밖으로 나가지 않는 너비 */
+  .sheep {
+    z-index: var(--wide-z);
+  }
+
   .tag {
-    max-width: calc(100vw - 184%);
+    max-width: calc(100vw - var(--wide-reach));
   }
 }
 
@@ -506,6 +513,6 @@ a {
   }
 
   .actions {
-    padding-bottom: 12px;
+    padding-bottom: 8px;
   }
 }

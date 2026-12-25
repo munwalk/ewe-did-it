@@ -21,6 +21,121 @@ function watchWide(page: Page) {
   return urls;
 }
 
+type Who = 'me' | 'guest' | 'long';
+
+/**
+ * me는 마지막에 입장한 내 양이 있는 화면, guest는 내 양이 없는 화면,
+ * long은 내 양이 없고 글자가 가장 긴 화면이다
+ */
+async function openMeadow(page: Page, count: number, who: Who) {
+  const { code, token } = await seedRoom(count, who === 'long', count - 1);
+  if (who === 'me') {
+    // 되찾기는 10분에 20번까지라 쿠키를 바로 넣는다
+    await page.context().addCookies([
+      {
+        name: `ewe_${code}`,
+        value: token,
+        domain: '127.0.0.1',
+        path: `/api/rooms/${code}`,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+  }
+  await page.goto(`/r/${code}`);
+  await expect(page.locator('.tag')).toHaveCount(count);
+  await expect(page.locator('.tag b', { hasText: /^나$/ })).toHaveCount(
+    who === 'me' ? 1 : 0,
+  );
+  await ready(page);
+}
+
+type Slot = [x: number, y: number, size: number];
+
+const PHONE: Slot[][] = [
+  [[50, 72, 100]],
+  [
+    [28, 71, 76],
+    [74, 67, 71],
+  ],
+  [
+    [50, 81, 78],
+    [24, 54, 57],
+    [76, 54, 57],
+  ],
+  [
+    [50, 82.5, 74],
+    [21, 60, 50],
+    [79, 60, 50],
+    [50, 43.5, 46],
+  ],
+  [
+    [50, 83.5, 71],
+    [24, 42, 44],
+    [76, 42, 44],
+    [21, 61, 50],
+    [79, 61, 50],
+  ],
+];
+const PC: Slot[][] = [
+  [[50, 75, 102]],
+  [
+    [8, 74, 88],
+    [94, 71, 82],
+  ],
+  [
+    [50, 81, 90],
+    [-26, 62, 68],
+    [126, 62, 68],
+  ],
+  [
+    [50, 82.5, 88],
+    [-36, 64, 66],
+    [136, 64, 66],
+    [50, 50.5, 54],
+  ],
+  [
+    [50, 82.5, 88],
+    [-46, 67, 68],
+    [146, 67, 68],
+    [-2, 49.5, 55],
+    [102, 49.5, 55],
+  ],
+];
+
+/** 화면에 그려진 양의 자리를 재서 정해둔 자리와 앞뒤 순서를 확인한다 */
+async function expectSeats(page: Page, slots: Slot[], who: Who) {
+  const found = await page.evaluate(() => {
+    const scene = document.querySelector('.scene')!.getBoundingClientRect();
+    return [...document.querySelectorAll('.flock li')].map((li) => {
+      const sheep = li.querySelector('.sheep')!;
+      const tag = li.querySelector('.tag')!;
+      const box = sheep.getBoundingClientRect();
+      return {
+        seat: [
+          ((box.x + box.width * 0.52 - scene.x) / scene.width) * 100,
+          ((box.y + box.height * 0.8 - scene.y) / scene.height) * 100,
+          (box.width / scene.width) * 100,
+        ],
+        z: Number(getComputedStyle(sheep).zIndex),
+        tagZ: Number(getComputedStyle(tag).zIndex),
+      };
+    });
+  });
+  // 내 양은 마지막에 입장했으니 첫 번째 자리로 온다
+  const expected = who === 'me' ? [...slots.slice(1), slots[0]] : slots;
+  expect(found).toHaveLength(expected.length);
+  found.forEach(({ seat, z, tagZ }, i) => {
+    seat.forEach((value, k) =>
+      expect(Math.abs(value - expected[i][k])).toBeLessThan(0.3),
+    );
+    found.forEach((other, j) => {
+      expect(tagZ).toBeGreaterThan(other.z);
+      if (expected[i][1] > expected[j][1]) expect(z).toBeGreaterThan(other.z);
+    });
+  });
+}
+
 /** 겹치거나 화면 밖으로 나간 글자를 찾는다. 스크롤을 끝까지 내린 상태에서 잰다 */
 async function layoutProblems(page: Page) {
   return page.evaluate(() => {
@@ -83,19 +198,13 @@ for (const [width, height] of [
   });
 
   for (const count of [1, 2, 3, 4, 5]) {
-    for (const long of [false, true]) {
-      const name = `meadow-${width}-${count}${long ? '-long' : ''}`;
+    for (const who of ['me', 'guest', 'long'] as const) {
+      const name = `meadow-${width}-${count}-${who}`;
       test(name, async ({ page }) => {
         const wide = watchWide(page);
         await page.setViewportSize({ width, height });
-        const { code, token } = await seedRoom(count, long);
-        // 긴 글자는 구경하는 화면으로 본다. "나"로 줄지 않아 가장 길다
-        await page.goto(`/r/${code}${long ? '' : `#key=${token}`}`);
-        await expect(page.locator('.tag')).toHaveCount(count);
-        // 되찾았다는 알림이 없는 평소 화면을 본다
-        if (!long) await page.reload();
-        await expect(page.locator('.tag')).toHaveCount(count);
-        await ready(page);
+        await openMeadow(page, count, who);
+        await expectSeats(page, PHONE[count - 1], who);
         expect(await layoutProblems(page)).toEqual([]);
         expect(wide).toEqual([]);
         await page.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -129,15 +238,15 @@ function watchMeadow(page: Page) {
 }
 
 for (const [width, height, ...counts] of [
-  [1440, 810, 1, 2, 3, 5],
-  [1920, 1080, 1, 2, 3, 5],
-  [1024, 768, 1, 2, 3, 5],
+  [1440, 810, 1, 2, 3, 4, 5],
+  [1920, 1080, 1, 2, 3, 4, 5],
+  [1024, 768, 1, 2, 3, 4, 5],
   // 아주 넓은 화면, 1.2배에 딱 맞는 화면, 낮은 화면
-  [2560, 720, 3, 5],
-  [960, 800, 3, 5],
-  [600, 500, 3, 5],
-  [1280, 500, 3, 5],
-  [1280, 600, 3, 5],
+  [2560, 720, 3, 4, 5],
+  [960, 800, 3, 4, 5],
+  [600, 500, 3, 4, 5],
+  [1280, 500, 3, 4, 5],
+  [1280, 600, 3, 4, 5],
 ]) {
   const size = `${width}x${height}`;
 
@@ -158,15 +267,13 @@ for (const [width, height, ...counts] of [
   });
 
   for (const count of counts) {
-    for (const long of [false, true]) {
-      const name = `pc-${size}-${count}${long ? '-long' : ''}`;
+    for (const who of ['me', 'guest', 'long'] as const) {
+      const name = `pc-${size}-${count}-${who}`;
       test(name, async ({ page }) => {
         const meadows = watchMeadow(page);
         await page.setViewportSize({ width, height });
-        const { code } = await seedRoom(count, long);
-        await page.goto(`/r/${code}`);
-        await expect(page.locator('.tag')).toHaveCount(count);
-        await ready(page);
+        await openMeadow(page, count, who);
+        await expectSeats(page, PC[count - 1], who);
         expect(await layoutProblems(page)).toEqual([]);
         expect([...meadows]).toEqual(['meadow_wide.webp']);
         const scene = (await page.locator('.scene').boundingBox())!;
@@ -205,6 +312,34 @@ test('가로가 세로의 1.2배보다 좁으면 가운데에 폰 너비로 보�
   expect([actions.x, actions.width]).toEqual([355, 390]);
   await page.screenshot({ path: `${SHOTS}/strip.png` });
 });
+
+for (const width of [390, 360, 1100, 1101]) {
+  test(`띠 오른쪽 끝에 초록색 줄이 없다 ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 });
+    await page.goto('/');
+    await ready(page);
+    const scene = (await page.locator('.scene').boundingBox())!;
+    const right = Math.min(width, Math.ceil(scene.x + scene.width));
+    // 하늘이 있는 높이에서 띠 끝의 몇 픽셀을 본다
+    const shot = await page.screenshot({
+      clip: { x: right - 4, y: 60, width: 4, height: 1 },
+    });
+    const pixels = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, image.width, 1).data];
+    }, shot.toString('base64'));
+    // 하늘은 파랑이 초록만큼 세고, 풀색은 파랑이 훨씬 약하다
+    for (let i = 0; i < pixels.length; i += 4)
+      expect(pixels[i + 1] - pixels[i + 2]).toBeLessThan(25);
+  });
+}
 
 test('배치가 바뀌면 순간이동하지 않고 옮겨간다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

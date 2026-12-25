@@ -102,6 +102,13 @@ it('5명이 넘는 옛날 방도 열린다. 자리가 있는 양까지만 보인
   expect(screen.getAllByRole('listitem')).toHaveLength(5);
 });
 
+it('5명이 넘는 옛날 방에서도 내 양은 꼭 보인다', async () => {
+  room(7, 6);
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('나')).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(5);
+});
+
 it('5명이 차면 구경만 할 수 있다', async () => {
   room(5);
   open(`/r/${CODE}`);

@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import type { SheepState } from '../api';
-import { flockSummary, placeSheep, type SheepInfo, slotsFor } from './layout';
+import {
+  flockSummary,
+  placeSheep,
+  seatOrder,
+  type SheepInfo,
+  slotsFor,
+} from './layout';
 
 const info = JSON.parse(
   readFileSync('public/sheep/sheep.json', 'utf8'),
@@ -11,13 +17,27 @@ it.each([
   [1, 'upTo1'],
   [2, 'upTo2'],
   [3, 'upTo3'],
-  [4, 'upTo5'],
+  [4, 'upTo4'],
   [5, 'upTo5'],
 ])('%i마리면 %s 자리를 쓴다', (count, key) => {
   for (const slots of [info.slots, info.slotsWide]) {
     expect(slotsFor(slots, count)).toBe(slots[key]);
     expect(slots[key].length).toBeGreaterThanOrEqual(count);
   }
+});
+
+const flock = ['a', 'b', 'c'].map((id) => ({ id }));
+const ids = (mine?: string) => seatOrder(flock, mine).map(({ id }) => id);
+
+it('첫 번째 자리는 내 양이고 나머지는 입장한 순서다', () => {
+  expect(ids('a')).toEqual(['a', 'b', 'c']);
+  expect(ids('b')).toEqual(['b', 'a', 'c']);
+  expect(ids('c')).toEqual(['c', 'a', 'b']);
+});
+
+it('내 양이 없으면 모두 입장한 순서다', () => {
+  expect(ids()).toEqual(['a', 'b', 'c']);
+  expect(ids('없는 양')).toEqual(['a', 'b', 'c']);
 });
 
 it('양의 발이 자리의 x, y에 온다', () => {

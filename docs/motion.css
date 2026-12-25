@@ -3,19 +3,16 @@
 .sheep { position: relative; transform-origin: 52% 80%; animation: breathe 3.2s ease-in-out infinite; }
 .layer { position: absolute; inset: 0; background-repeat: no-repeat; }
 .idle { background-size: 300% 100%; animation: look 6s step-end infinite; }   /* idle_*.webp, 3컷 */
-.walk { background-size: 800% 100%; animation: step .9s steps(8) infinite; }  /* walk_*.webp와 items/walk/*.webp, 8컷 */
+/* 걷기와 몸 돌리기는 docs/roaming.md를 따른다 */
 .bath { background-size: 300% 100%; animation: look 1.2s step-end infinite; } /* 문지르는 동안 갸웃갸웃 */
 .hop  { animation: hop .6s ease-in-out; }   /* 양을 눌렀을 때 */
 .puff { animation: puff .8s ease-out; }     /* 인증해서 뽀송해질 때 */
 .hum  { animation: hum .6s ease-in-out; }   /* 삐진 양을 눌렀을 때 + "흥" */
-/* 양마다 animation-delay를 다르게 줘서 동시에 깜빡이지 않게 한다. 걷는 양의 몸과 아이템은 같은 delay여야 한다.
-   translateX 값(stroll)은 화면 너비 390px 기준이다. */
+/* 양마다 animation-delay를 다르게 줘서 동시에 깜빡이지 않게 한다. 걷는 양의 몸과 아이템은 같은 delay여야 한다. */
 
 @keyframes look{0%,43%,49%,79%,85%{background-position-x:0%}40%,46%{background-position-x:50%}76%,82%{background-position-x:100%}}
-@keyframes step{from{background-position-x:0%}to{background-position-x:114.2857%}}
 @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.015,.975)}}
 @keyframes hop{0%,100%{transform:none}18%{transform:scale(1.08,.86)}48%{transform:translateY(-16%) scale(.95,1.06)}78%{transform:scale(1.07,.90)}}
 @keyframes puff{0%{transform:scale(.86,.80)}45%{transform:scale(1.16,1.18)}70%{transform:scale(.97,.95)}100%{transform:none}}
 @keyframes hum{0%,100%{transform:none}25%,75%{transform:rotate(-2deg)}50%{transform:rotate(2deg) scale(1.02,.97)}}
-@keyframes stroll{0%{transform:translateX(330px)}48%{transform:translateX(-60px)}50%{transform:translateX(-60px) scaleX(-1)}98%{transform:translateX(330px) scaleX(-1)}100%{transform:translateX(330px)}}
-@media (prefers-reduced-motion: reduce) { .sheep, .sheep *, .stroll { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sheep, .sheep * { animation: none !important; } }

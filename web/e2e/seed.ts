@@ -12,9 +12,9 @@ const MISSED_DAYS = [0, 1, 4, 0, 9];
 
 /**
  * 입장 횟수 제한을 쓰지 않도록 DB에 바로 넣는다.
- * 첫 번째 양의 토큰을 돌려준다.
+ * mine번째로 입장한 양의 토큰을 돌려준다.
  */
-export async function seedRoom(count: number, long = false) {
+export async function seedRoom(count: number, long = false, mine = 0) {
   const code = randomBytes(6).toString('hex');
   const token = randomBytes(32).toString('base64url');
   const db = new Client({ connectionString: TEST_DATABASE_URL });
@@ -39,7 +39,7 @@ export async function seedRoom(count: number, long = false) {
             : ['지은', '민수', '서연', '현우'][i % 4] + i,
           long ? '매일물이리터씩' : ['책 10쪽', '6시 기상', '영어 단어'][i % 3],
           createHash('sha256')
-            .update(i === 0 ? token : randomBytes(32))
+            .update(i === mine ? token : randomBytes(32))
             .digest('hex'),
           MISSED_DAYS[i % MISSED_DAYS.length] + 1,
           i,

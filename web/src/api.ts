@@ -10,7 +10,7 @@ export interface Sheep {
 
 export interface RoomView {
   room: { code: string; name: string };
-  /** 입장한 순서. 들판의 자리도 이 순서로 정한다 */
+  /** 입장한 순서 */
   sheep: Sheep[];
   me: { sheepId: string; checkedInToday: boolean } | null;
 }

@@ -25,7 +25,7 @@ const HOME_SHEEP = [
       '--wide-width': '42%',
     } as CSSProperties,
     walk: true,
-    layers: ['/sheep/walk_dusty.webp', item('walk', 'hat_green')],
+    layers: ['/sheep/walk24_dusty.webp', item('walk24', 'hat_green')],
   },
   {
     style: {
