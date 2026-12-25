@@ -3,7 +3,9 @@ import { api, type RoomView, type Sheep } from '../api';
 import { BathScreen, type Bather } from '../bath/BathScreen';
 import { HutScreen, type HutTab } from '../hut/HutScreen';
 import { Meadow } from '../meadow/Meadow';
+import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
+import type { ThingMenu } from '../meadow/Things';
 import { counted } from '../ui/korean';
 import { reasonOf } from '../ui/reason';
 import { useOnce } from '../ui/useOnce';
@@ -11,11 +13,13 @@ import { AskSheet } from './AskSheet';
 import { InviteSheet, seatsLeft } from './InviteSheet';
 import { type MenuItem, MenuSheet } from './MenuSheet';
 import { NewsSheet } from './NewsSheet';
+import { seatOrder } from './seatOrder';
 import { SettingsSheet } from './SettingsSheet';
 import { TopBar } from './TopBar';
+import { TubSheet } from './TubSheet';
 import type { Room, RoomData } from './useRoom';
 
-type OpenSheet = 'menu' | 'invite' | 'news' | 'settings' | 'ask';
+type OpenSheet = 'menu' | 'invite' | 'news' | 'settings' | 'ask' | 'tub';
 
 interface MeadowScreenProps {
   code: string;
@@ -45,19 +49,25 @@ export function MeadowScreen(props: MeadowScreenProps) {
   const covered = bather !== undefined || hut !== undefined;
   useEffect(() => setAway(covered), [setAway, covered]);
 
-  useEffect(() => {
-    stage.whenBrought((id, thing) => {
-      if (thing === 'cottage') {
-        // 제자리로 돌아가는 걸 잠깐 보여준다
-        setTimeout(() => setHut('wear'), 300);
-        return;
-      }
+  /** 내 양이면 했는지 먼저 묻는다 */
+  const putInTub = useCallback(
+    (id: string) => {
       const sheep = view.sheep.find((one) => one.id === id);
       if (!sheep) return;
-      if (id === me?.sheepId) setSheet('ask');
-      else setBather({ ...sheep, mine: false });
+      const mine = id === me?.sheepId;
+      setSheet(mine ? 'ask' : undefined);
+      if (!mine) setBather({ ...sheep, mine });
+    },
+    [view, me],
+  );
+
+  useEffect(() => {
+    stage.whenBrought((id, thing) => {
+      if (thing === 'tub') putInTub(id);
+      // 제자리로 돌아가는 걸 잠깐 보여준다
+      else setTimeout(() => setHut('wear'), 300);
     });
-  }, [stage, view, me]);
+  }, [stage, putInTub]);
 
   const [checkin, checkingIn] = useOnce(
     useCallback(async () => {
@@ -150,9 +160,14 @@ export function MeadowScreen(props: MeadowScreenProps) {
     [change, load],
   );
 
+  const things: ThingMenu = {};
   const menu: MenuItem[] = [];
+  const add = (kind: ThingKind, label: string, item: MenuItem) => {
+    things[kind] = { label, onOpen: item.onOpen };
+    menu.push(item);
+  };
   if (me) {
-    menu.push({
+    add('cottage', '뜨개방', {
       name: '뜨개방',
       note: '옷을 떠서 입거나 선물해요',
       image: '/objects/cottage.webp',
@@ -161,7 +176,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
         setHut('knit');
       },
     });
-    menu.push({
+    add('mailbox', me.unseenNews > 0 ? '우체통, 새 소식이 있어요' : '우체통', {
       name: '소식',
       note:
         me.unseenNews > 0
@@ -172,30 +187,39 @@ export function MeadowScreen(props: MeadowScreenProps) {
         : '/objects/mailbox.webp',
       onOpen: () => setSheet('news'),
     });
+    things.tub = { label: '목욕통', onOpen: () => setSheet('tub') };
   }
   if (left > 0) {
-    menu.push({
+    add('sign', '친구 부르기', {
       name: '친구 부르기',
       note: seatsLeft(left),
       image: '/objects/sign.webp',
       onOpen: () => setSheet('invite'),
     });
   }
-  if (me) {
+  const openSettings = me ? () => setSheet('settings') : undefined;
+  if (openSettings) {
     menu.push({
       name: '설정',
       note: '이름, 목표, 되찾기 링크',
-      onOpen: () => setSheet('settings'),
+      onOpen: openSettings,
     });
   }
 
   return (
     <main className="screen meadow">
-      <Meadow stage={stage} info={info} view={view} covered={covered} />
+      <Meadow
+        stage={stage}
+        info={info}
+        view={view}
+        covered={covered}
+        menu={things}
+      />
       <TopBar
         stage={stage}
         view={view}
         onMenu={menu.length > 0 ? () => setSheet('menu') : undefined}
+        onSettings={openSettings}
         hasNews={me !== null && me.unseenNews > 0}
       />
       <div className="actions">
@@ -241,6 +265,15 @@ export function MeadowScreen(props: MeadowScreenProps) {
           code={code}
           sheep={mySheep}
           onSaved={saved}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet === 'tub' && me && (
+        <TubSheet
+          info={info}
+          sheep={seatOrder(view.sheep, me.sheepId)}
+          myId={me.sheepId}
+          onWash={putInTub}
           onClose={closeSheet}
         />
       )}

@@ -17,7 +17,7 @@ import type { Actor } from './flock';
 import { UNIT } from './geometry';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import type { Move, Stage } from './stage';
-import { Things } from './Things';
+import { type ThingMenu, Things } from './Things';
 
 interface MeadowProps {
   stage: Stage;
@@ -25,6 +25,8 @@ interface MeadowProps {
   view: RoomView;
   /** 욕탕이나 뜨개방에 가려져 있다 */
   covered: boolean;
+  /** PC에서 들판의 물건을 눌렀을 때 */
+  menu: ThingMenu;
 }
 
 /** 양 그림을 놓는 상자의 너비. 실제 크기는 scale로 맞춘다 */
@@ -95,7 +97,8 @@ function useMove(
   }, [body, move, id]);
 }
 
-export function Meadow({ stage, info, view, covered }: MeadowProps) {
+export function Meadow(props: MeadowProps) {
+  const { stage, info, view, covered, menu } = props;
   useSyncExternalStore(stage.subscribe, stage.getVersion);
   const [scene, scale] = useScale();
   const layout = useMedia(PC) ? 'pc' : 'phone';
@@ -148,7 +151,12 @@ export function Meadow({ stage, info, view, covered }: MeadowProps) {
           <span key={src} style={{ backgroundImage: `url(${src})` }} />
         ))}
       </div>
-      <Things stage={stage} />
+      <Things
+        stage={stage}
+        count={view.sheep.length}
+        menu={menu}
+        hasNews={view.me !== null && view.me.unseenNews > 0}
+      />
       <ul className="flock">
         {shown.map(({ actor, one }, i) => (
           <MeadowSheep

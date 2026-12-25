@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type News, type Sheep } from '../api';
 import type { SheepInfo } from '../sheep/info';
 import { itemName } from '../sheep/sprites';
-import { SheepSprite } from '../sheep/SheepSprite';
 import { object, who } from '../ui/korean';
 import { Sheet } from '../ui/Sheet';
+import { PC, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
+import { SheepRow } from './SheepRow';
 
 interface NewsSheetProps {
   code: string;
@@ -27,6 +28,7 @@ const newsText = ({ from, knit }: News) =>
 
 export function NewsSheet(props: NewsSheetProps) {
   const { code, info, sheep, onSeen, onWear, onClose } = props;
+  const pc = useMedia(PC);
   const [news, setNews] = useState<News[]>();
   const [error, setError] = useState('');
 
@@ -50,7 +52,7 @@ export function NewsSheet(props: NewsSheetProps) {
   const [wear, wearing] = useOnce(onWear);
 
   return (
-    <Sheet title="소식" onDismiss={onClose}>
+    <Sheet title={pc ? '우체통' : '소식'} onDismiss={onClose}>
       {news ? (
         <p className="card-text">
           {news.length > 0
@@ -78,19 +80,17 @@ export function NewsSheet(props: NewsSheetProps) {
           {news.map((one) => {
             const friend = sheep.find(({ id }) => id === one.from.id);
             return (
-              <li key={one.id} className="sheep-row">
-                <span className="small-sheep">
-                  <SheepSprite
-                    state={friend?.state ?? 'fluffy'}
-                    name={one.from.nickname}
-                    tag={info.tag}
-                    wearing={friend?.wearing}
-                  />
-                </span>
-                <span className="row-text">
-                  <b>{newsText(one)}</b>
-                  <small>{daysText(one.daysAgo)}</small>
-                </span>
+              <SheepRow
+                key={one.id}
+                info={info}
+                sheep={{
+                  nickname: one.from.nickname,
+                  state: friend?.state ?? 'fluffy',
+                  wearing: friend?.wearing ?? [],
+                }}
+                title={newsText(one)}
+                note={daysText(one.daysAgo)}
+              >
                 {one.knit && !one.knit.worn && (
                   <button
                     type="button"
@@ -101,7 +101,7 @@ export function NewsSheet(props: NewsSheetProps) {
                     입어보기
                   </button>
                 )}
-              </li>
+              </SheepRow>
             );
           })}
         </ul>

@@ -7,8 +7,9 @@ const SHOTS = 'screenshots';
 test.use({ viewport: { width: 390, height: 844 } });
 
 async function openHut(page: Page) {
-  const menu = page.getByRole('button', { name: '메뉴' });
-  await menu.click();
+  const pc = page.viewportSize()!.width > 1000;
+  // PC에는 메뉴가 없고 들판의 집을 누른다
+  if (!pc) await page.getByRole('button', { name: '메뉴' }).click();
   await page.getByRole('button', { name: /^뜨개방/ }).click();
 }
 
@@ -146,6 +147,32 @@ test('키보드로 양에게 말을 건다', async ({ page }) => {
   await expect(page.getByText('왔어?')).toBeVisible();
 });
 
+test('PC에서는 들판의 물건이 메뉴다', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 810 });
+  const room = await seedRoom(4);
+  await enter(page, room);
+  await page.goto(`/r/${room.code}`);
+  await expect(page.locator('.thing')).toHaveCount(5);
+  await expect(page.getByRole('button', { name: /^메뉴/ })).toHaveCount(0);
+
+  for (const [thing, title] of [
+    ['우체통', '우체통'],
+    ['친구 부르기', '친구 부르기'],
+    ['설정', '설정'],
+  ]) {
+    await page.getByRole('button', { name: thing, exact: true }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: '목욕통' }).click();
+  await expect(page.getByText('하루 빼먹었어요')).toBeVisible();
+  await page.getByRole('button', { name: '민수1 씻기기' }).click();
+  await expect(
+    page.getByRole('button', { name: '양 문질러 씻기기' }),
+  ).toBeVisible();
+});
+
 for (const height of [844, 664]) {
   test(`긴 방 이름과 놀아! 버튼이 겹치지 않는다 ${height}`, async ({
     page,
@@ -213,6 +240,8 @@ for (const [name, width, height] of [
   ['PC', 1440, 810],
 ] as const) {
   test(`털을 깎고, 떠서 입고, 선물한다 ${name}`, async ({ page }) => {
+    // 뜨는 데 몇 초씩 걸린다
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     const room = await seedRoom(4);
     await addHistory(room.code, { checkins: 15, shears: 1 });
@@ -233,7 +262,7 @@ for (const [name, width, height] of [
     await expect(page.getByText('양털 2뭉치')).toBeVisible();
     for (const done of ['내가 입기', '선물하기']) {
       await page.getByRole('button', { name: '목도리 뜨기' }).click();
-      await page.getByRole('button', { name: done }).click({ timeout: 10_000 });
+      await page.getByRole('button', { name: done }).click({ timeout: 20_000 });
       if (done === '선물하기') break;
       await expect(page.getByText('어때, 잘 어울려?')).toBeVisible();
       await page.getByRole('button', { name: '뜨기', exact: true }).click();

@@ -385,6 +385,11 @@ h1 {
   outline: none;
 }
 
+.thing:focus-visible {
+  outline: none;
+}
+
+.thing:focus-visible .touch,
 .sheep:focus-visible .touch {
   border-radius: 40%;
   outline: 5px solid #24508c;
@@ -968,6 +973,10 @@ form .recovery {
 
 .thing {
   position: absolute;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
   transform-origin: 45% 85%;
   transition: transform 0.18s ease-out;
   pointer-events: none;
@@ -981,7 +990,49 @@ form .recovery {
   display: block;
   width: 100%;
   transform-origin: 45% 85%;
+}
+
+.thing-goal img {
   animation: puff 0.4s ease-out;
+}
+
+.thing[data-news='true'] img {
+  animation: nudge 4s ease-in-out infinite;
+}
+
+/* 그림 둘레의 빈 곳은 눌리지 않게 한다 */
+.thing .touch {
+  position: absolute;
+  inset: 8% 20% 8% 12%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.thing[data-kind='cottage'] .touch {
+  top: 16%;
+}
+
+.thing[data-kind='tub'] .touch {
+  top: 46%;
+}
+
+.thing .sign-text {
+  /* 띠 너비가 390px일 때 15px */
+  font-size: calc(var(--scene-height) * 1170 / 2532 / 26);
+}
+
+@keyframes nudge {
+  0%,
+  86%,
+  100% {
+    transform: none;
+  }
+  90% {
+    transform: rotate(-3deg);
+  }
+  95% {
+    transform: rotate(3deg);
+  }
 }
 
 @keyframes puff {
@@ -1613,8 +1664,13 @@ form .recovery {
   .scene::before {
     position: absolute;
     inset: 0 -250%;
-    background: url('/meadow_wide.webp') 0 0 / 100% 100% no-repeat;
+    /* 물건을 놓을 자리가 비어 있는 배경 */
+    background: url('/meadow_open_wide.webp') 0 0 / 100% 100% no-repeat;
     content: '';
+  }
+
+  .home .scene::before {
+    background-image: url('/meadow_wide.webp');
   }
 
   .home-sheep {

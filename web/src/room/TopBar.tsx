@@ -1,19 +1,24 @@
 import { useSyncExternalStore } from 'react';
 import type { RoomView } from '../api';
 import type { Stage } from '../meadow/stage';
-import { MenuIcon } from '../ui/icons';
-import { REDUCED_MOTION, useMedia } from '../ui/useMedia';
+import { GearIcon, MenuIcon } from '../ui/icons';
+import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { headText } from './headText';
 
 interface TopBarProps {
   stage: Stage;
   view: RoomView;
+  /** 폰의 메뉴 버튼 */
   onMenu?: () => void;
+  /** PC의 설정 버튼. PC에서는 들판의 물건이 메뉴다 */
+  onSettings?: () => void;
   hasNews: boolean;
 }
 
-export function TopBar({ stage, view, onMenu, hasNews }: TopBarProps) {
+export function TopBar(props: TopBarProps) {
+  const { stage, view, onMenu, onSettings, hasNews } = props;
   useSyncExternalStore(stage.subscribe, stage.getVersion);
+  const pc = useMedia(PC);
   const calm = useMedia(REDUCED_MOTION);
   const { room, sheep } = view;
   const done = sheep.filter(({ checkedInToday }) => checkedInToday).length;
@@ -35,7 +40,17 @@ export function TopBar({ stage, view, onMenu, hasNews }: TopBarProps) {
           {gathered ? '놀아!' : sheep.length === 1 ? '이리 와!' : '모여!'}
         </button>
       )}
-      {onMenu && (
+      {pc && onSettings && (
+        <button
+          type="button"
+          className="round-button"
+          aria-label="설정"
+          onClick={onSettings}
+        >
+          <GearIcon />
+        </button>
+      )}
+      {!pc && onMenu && (
         <button
           type="button"
           className="round-button"
