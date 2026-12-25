@@ -3,9 +3,13 @@ import { APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ApiException } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { BadgesService } from '../badges/badges.service.js';
+import { KnitsService } from '../knits/knits.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SheepModule } from '../sheep/sheep.module.js';
+import { MeController } from './me.controller.js';
 import { MemberService } from './member.service.js';
+import { NewsService } from './news.service.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
 
@@ -16,10 +20,13 @@ import { RoomsService } from './rooms.service.js';
     // 횟수는 서버 메모리에서 IP마다 센다. 실제 한도는 컨트롤러의 @Throttle에 있다
     ThrottlerModule.forRoot([{ limit: 30, ttl: 60_000 }]),
   ],
-  controllers: [RoomsController],
+  controllers: [RoomsController, MeController],
   providers: [
     Clock,
+    BadgesService,
+    KnitsService,
     MemberService,
+    NewsService,
     RoomsService,
     {
       provide: APP_PIPE,

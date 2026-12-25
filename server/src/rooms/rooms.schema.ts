@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { BADGE_KEYS } from '../badges/medal-rule.js';
+import { KNIT_COLORS, KNIT_KINDS } from '../sheep/knit-rule.js';
 
 const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
 
@@ -58,3 +60,46 @@ export const seenSchema = z.object(
   { error },
 );
 export type SeenInput = z.infer<typeof seenSchema>;
+
+/** 예전 화면은 내용 없이 보낸다 */
+export const checkinSchema = z
+  .object(
+    /** 더러운 내 양을 욕조에 넣고 "했어!"를 눌렀는지 */
+    { bath: z.boolean({ error }).default(false) },
+    { error },
+  )
+  .prefault({});
+export type CheckinInput = z.infer<typeof checkinSchema>;
+
+export const knitSchema = z.object(
+  {
+    kind: z.enum(KNIT_KINDS, { error }),
+    color: z.enum(KNIT_COLORS, { error }),
+  },
+  { error },
+);
+export type KnitInput = z.infer<typeof knitSchema>;
+
+export const giftSchema = z.object({ sheepId: z.uuid({ error }) }, { error });
+export type GiftInput = z.infer<typeof giftSchema>;
+
+export const wornSchema = z.object({ worn: z.boolean({ error }) }, { error });
+export type WornInput = z.infer<typeof wornSchema>;
+
+export const playSchema = z.object(
+  { kind: z.enum(['pet', 'shake'], { error }) },
+  { error },
+);
+export type PlayInput = z.infer<typeof playSchema>;
+
+export const medalsSeenSchema = z.object(
+  {
+    tiers: z.partialRecord(
+      z.enum(BADGE_KEYS, { error }),
+      z.number({ error }).int({ error }).min(0, { error }).max(3, { error }),
+      { error },
+    ),
+  },
+  { error },
+);
+export type MedalsSeenInput = z.infer<typeof medalsSeenSchema>;

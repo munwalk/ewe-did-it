@@ -72,6 +72,10 @@
 - 선물에는 "지은이가 떠줌"처럼 뜬 사람 이름이 계속 보인다
 - 뽑기, 등급, 결제는 만들지 않는다
 
+### 메달
+- 횟수에서 계산하고 따로 저장하지 않는다. 기준과 세는 법은 `docs/badges.md`
+- 축하는 한 번만 보여준다. 어디까지 봤는지만 `medals_seen`에 저장한다
+
 ### 이름과 목표 바꾸기
 - 설정에서 언제든 바꿀 수 있다. 글자 수와 이름이 겹치면 안 되는 규칙은 입장할 때와 같다
 - 인증 기록, 털 칸, 양털, 옷은 그대로 유지된다
@@ -91,20 +95,21 @@
 
 ## DB
 - `rooms` id, code(유니크), name, created_at
-- `sheep` id, room_id, nickname, goal, token_hash(유니크), clean_on(date), created_at
+- `sheep` id, room_id, nickname, goal, token_hash(유니크), clean_on(date), medals_seen(jsonb), created_at
   - (room_id, nickname) 유니크
-- `checkins` id, sheep_id, done_on(date), created_at
+- `checkins` id, sheep_id, done_on(date), bathed, created_at
   - (sheep_id, done_on) 유니크
 - `washes` id, sheep_id, washer_id, washed_on(date), seen_at, created_at
   - (sheep_id, washed_on) 유니크
-
 - `shears` id, sheep_id, sheared_on(date), created_at
   - (sheep_id, sheared_on) 유니크
 - `knits` id, maker_id, owner_id, kind, color, worn, gifted_at, seen_at, created_at
   - `worn = true`인 것만 (owner_id, kind) 유니크 (부분 유니크 인덱스)
+- `plays` id, sheep_id, kind(`pet`, `shake`), done_on(date), created_at
+  - (sheep_id, kind, done_on) 유니크
 
 털 깎기와 뜨기는 내 양 행을 `FOR NO KEY UPDATE`로 잠근 뒤 남은 수를 계산한다.
-선물하기와 입기는 아이템 행을 잠근 뒤 주인을 확인한다.
+선물하기는 받을 양, 입기는 내 양을 먼저 잠그고 그다음 아이템 행을 잠근 뒤 주인을 확인한다. 늘 양 먼저, 아이템 나중이다.
 
 ## API
 모든 주소 앞에 `/api`가 붙는다. 화면과 API는 같은 도메인에 올린다.
@@ -112,32 +117,38 @@
 | 요청 | 하는 일 |
 |---|---|
 | `POST /api/rooms` | 방 만들기 |
-| `GET /api/rooms/:code` | 방, 양 전체와 상태, 양마다 내가 지금 씻길 수 있는지(`canWash`)와 오늘 인증했는지(`checkedInToday`), 내 양 id와 오늘 인증했는지와 털이 자란 칸(`me`의 `fur`) |
+| `GET /api/rooms/:code` | 방, 양 전체, 내 정보. 자세한 건 아래 "방 보기" |
 | `POST /api/rooms/:code/sheep` | 입장. 토큰을 한 번만 돌려준다. 이미 내 양이 있으면 `ALREADY_JOINED` |
 | `PATCH /api/rooms/:code/me` | 이름과 목표 바꾸기 (`nickname`, `goal`). 보낸 것만 바꾼다. 이름이 겹치면 `NICKNAME_TAKEN` |
-| `POST /api/rooms/:code/me/checkin` | 오늘 했어요 |
+| `POST /api/rooms/:code/me/checkin` | 오늘 했어요. 욕조에 넣고 "했어!"를 눌렀으면 `bath: true` |
+| `POST /api/rooms/:code/me/recovery` | 되찾기 링크에 넣을 내 토큰 |
 | `POST /api/rooms/:code/sheep/:id/wash` | 씻겨주기 |
-| `GET /api/rooms/:code/me/washes` | 아직 안 본 씻김 소식 |
-| `POST /api/rooms/:code/me/washes/seen` | 소식 읽음 처리 (본 소식의 `ids`) |
+| `GET /api/rooms/:code/me/news` | 소식. 씻겨준 것과 선물을 최근 순으로 20개 |
+| `POST /api/rooms/:code/me/news/seen` | 소식 읽음 처리 (본 소식의 `ids`) |
 | `POST /api/rooms/:code/recover` | 토큰으로 쿠키 되살리기 (`token`, `replace`) |
 | `POST /api/rooms/:code/me/shear` | 털 깎기 |
-| `GET /api/rooms/:code/me/closet` | 남은 양털, 내 아이템 |
+| `GET /api/rooms/:code/me/closet` | 남은 양털, 깎은 수, 털 칸, 내 아이템 |
 | `POST /api/rooms/:code/me/knits` | 뜨기 (kind, color) |
 | `POST /api/rooms/:code/me/knits/:id/gift` | 선물하기 (받을 양 id) |
 | `PUT /api/rooms/:code/me/knits/:id/worn` | 입기, 벗기 |
-| `GET /api/rooms/:code/me/gifts` | 아직 안 본 선물 소식 |
-| `POST /api/rooms/:code/me/gifts/seen` | 선물 소식 읽음 처리 (본 소식의 `ids`) |
+| `GET /api/rooms/:code/me/badges` | 배지마다 횟수, 기준 셋, 받은 단계 |
+| `POST /api/rooms/:code/me/badges/seen` | 축하를 본 메달 (`tiers`, 키마다 본 단계) |
+| `POST /api/rooms/:code/me/plays` | 쓰다듬기, 흔들기 (`kind`). 오늘 이미 했어도 성공 |
 
-`GET /api/rooms/:code`에는 양마다 입고 있는 아이템(kind, color, 뜬 사람)도 넣는다.
+- 털 깎기, 선물하기, 입기는 바뀐 옷장을 돌려준다. 뜨기는 새 아이템 `id`와 옷장(`closet`)
+- 거절하는 이유: `NOT_FLUFFY`, `NOT_ENOUGH_FUR`, `ALREADY_SHEARED`, `NOT_ENOUGH_WOOL`, `KNIT_NOT_FOUND`, `CANNOT_GIFT`
 
 ### 방 보기
 - 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
-- 상태는 서버에서 계산해서 준다
+- 상태는 서버에서 계산해서 준다. 털 깎은 날은 `shorn`
+- 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 입은 옷(`wearing`: kind, color)
+- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`)
+- 옷을 누가 떴는지는 옷장에서만 보여준다
 
 ### 쿠키
 - 방마다 따로. httpOnly, SameSite=Lax, 배포 환경에서만 Secure
 - 유효기간은 1년. `GET /api/rooms/:code`로 들어올 때마다 다시 1년으로 늘린다
-- 토큰은 입장 응답에서 한 번만 준다. 다른 응답과 로그에는 토큰도 해시도 남기지 않는다
+- 토큰은 입장 응답과 `me/recovery` 응답에만 있다. `me/recovery`는 내 쿠키에 있는 값을 그대로 돌려줄 뿐 저장하지 않는다. 다른 응답과 로그에는 토큰도 해시도 남기지 않는다
 
 ### 되찾기
 - 그 방에 이미 다른 양의 유효한 쿠키가 있으면 `HAS_OTHER_SHEEP`으로 거절한다. `replace: true`를 보내면 바꾼다

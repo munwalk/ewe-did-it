@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -20,18 +21,24 @@ model Room {
 
 /// 양의 상태는 저장하지 않는다. 조회할 때 clean_on으로 계산한다
 model Sheep {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  roomId    String   @map("room_id") @db.Uuid
-  nickname  String
-  goal      String
-  tokenHash String   @unique @map("token_hash")
-  cleanOn   DateTime @map("clean_on") @db.Date
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roomId     String   @map("room_id") @db.Uuid
+  nickname   String
+  goal       String
+  tokenHash  String   @unique @map("token_hash")
+  cleanOn    DateTime @map("clean_on") @db.Date
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// 배지마다 어디까지 축하를 봤는지. 한 번도 안 봤으면 null
+  medalsSeen Json?    @map("medals_seen")
 
   room        Room      @relation(fields: [roomId], references: [id])
   checkins    Checkin[]
   washes      Wash[]    @relation("washed")
   washesGiven Wash[]    @relation("washer")
+  shears      Shear[]
+  knitsMade   Knit[]    @relation("maker")
+  knits       Knit[]    @relation("owner")
+  plays       Play[]
 
   @@unique([roomId, nickname])
   @@map("sheep")
@@ -41,6 +48,8 @@ model Checkin {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sheepId   String   @map("sheep_id") @db.Uuid
   doneOn    DateTime @map("done_on") @db.Date
+  /// 더러울 때 욕탕에서 인증했는지
+  bathed    Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   sheep Sheep @relation(fields: [sheepId], references: [id])
@@ -61,5 +70,76 @@ model Wash {
   washer Sheep @relation("washer", fields: [washerId], references: [id])
 
   @@unique([sheepId, washedOn])
+  @@index([washerId])
   @@map("washes")
+}
+
+/// 남은 양털은 저장하지 않는다. 깎은 수에서 뜨는 데 쓴 만큼을 뺀다
+model Shear {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sheepId   String   @map("sheep_id") @db.Uuid
+  shearedOn DateTime @map("sheared_on") @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sheep Sheep @relation(fields: [sheepId], references: [id])
+
+  @@unique([sheepId, shearedOn])
+  @@map("shears")
+}
+
+enum KnitKind {
+  scarf
+  hat
+  socks
+
+  @@map("knit_kind")
+}
+
+enum KnitColor {
+  navy
+  mustard
+  green
+
+  @@map("knit_color")
+}
+
+model Knit {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  makerId   String    @map("maker_id") @db.Uuid
+  ownerId   String    @map("owner_id") @db.Uuid
+  kind      KnitKind
+  color     KnitColor
+  worn      Boolean   @default(false)
+  giftedAt  DateTime? @map("gifted_at") @db.Timestamptz(3)
+  seenAt    DateTime? @map("seen_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  maker Sheep @relation("maker", fields: [makerId], references: [id])
+  owner Sheep @relation("owner", fields: [ownerId], references: [id])
+
+  /// 종류마다 하나만 입는다
+  @@unique([ownerId, kind], where: { worn: true }, map: "knits_worn_key")
+  @@index([makerId])
+  @@index([ownerId])
+  @@map("knits")
+}
+
+enum PlayKind {
+  pet
+  shake
+
+  @@map("play_kind")
+}
+
+/// 쓰다듬기와 흔들기. 하루 한 번만 센다
+model Play {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sheepId String   @map("sheep_id") @db.Uuid
+  kind    PlayKind
+  doneOn  DateTime @map("done_on") @db.Date
+
+  sheep Sheep @relation(fields: [sheepId], references: [id])
+
+  @@unique([sheepId, kind, doneOn])
+  @@map("plays")
 }

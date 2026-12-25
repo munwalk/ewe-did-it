@@ -12,3 +12,14 @@ export function getSheepState(
   if (missedDays <= 6) return 'dirty';
   return 'sulky';
 }
+
+/** 화면에 보이는 모습. 털을 깎은 날은 상태와 상관없이 shorn이다. */
+export type SheepLook = SheepState | 'shorn';
+
+export function getSheepLook(
+  cleanOn: DateString,
+  lastShearedOn: DateString | null,
+  today: DateString,
+): SheepLook {
+  return lastShearedOn === today ? 'shorn' : getSheepState(cleanOn, today);
+}

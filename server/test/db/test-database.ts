@@ -29,5 +29,14 @@ export async function resetDatabase(prisma: PrismaService) {
     { name: string }[]
   >`SELECT current_database()::text AS name`;
   assertTestDatabase(name);
-  await prisma.$executeRaw`TRUNCATE rooms, sheep, checkins, washes`;
+  // 몇 줄 안 되는 표는 TRUNCATE보다 DELETE가 훨씬 빠르다
+  await prisma.$transaction([
+    prisma.play.deleteMany(),
+    prisma.knit.deleteMany(),
+    prisma.shear.deleteMany(),
+    prisma.wash.deleteMany(),
+    prisma.checkin.deleteMany(),
+    prisma.sheep.deleteMany(),
+    prisma.room.deleteMany(),
+  ]);
 }

@@ -1,5 +1,5 @@
 import { addDays } from './seoul-date.js';
-import { getSheepState } from './sheep-state.js';
+import { getSheepLook, getSheepState } from './sheep-state.js';
 
 const today = '2027-01-03';
 
@@ -25,4 +25,11 @@ describe('getSheepState', () => {
     expect(getSheepState(cleanOn, '2027-01-01')).toBe('fluffy');
     expect(getSheepState(cleanOn, '2027-01-02')).toBe('dusty');
   });
+});
+
+it('털을 깎은 날만 깎은 모습이고, 다음 날부터 원래 계산대로다', () => {
+  expect(getSheepLook('2027-01-03', '2027-01-03', '2027-01-03')).toBe('shorn');
+  expect(getSheepLook('2027-01-03', '2027-01-03', '2027-01-04')).toBe('fluffy');
+  expect(getSheepLook('2027-01-03', '2027-01-03', '2027-01-05')).toBe('dusty');
+  expect(getSheepLook('2027-01-03', null, '2027-01-03')).toBe('fluffy');
 });

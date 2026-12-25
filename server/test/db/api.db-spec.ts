@@ -1,84 +1,26 @@
-import type { LoggerService } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../../src/app.module.js';
-import { configureApp } from '../../src/app.setup.js';
-import { Clock } from '../../src/common/clock.js';
-import { toDbDate } from '../../src/prisma/db-date.js';
 import { MemberService } from '../../src/rooms/member.service.js';
-import { addDays, todayInSeoul } from '../../src/sheep/seoul-date.js';
 import { hashToken } from '../../src/sheep/token.js';
-import { createTestPrisma, resetDatabase } from './test-database.js';
+import { toDbDate } from '../../src/prisma/db-date.js';
+import {
+  app,
+  createRoom,
+  get,
+  http,
+  join,
+  logs,
+  neglect,
+  patch,
+  post,
+  prisma,
+  setCookie,
+  setNow,
+  useApi,
+} from './api-app.js';
 
-const prisma = createTestPrisma();
 const YEAR = 365 * 24 * 60 * 60;
 
-let app: NestExpressApplication;
-let now: Date;
-let logs: string[];
-
-beforeEach(async () => {
-  await resetDatabase(prisma);
-  now = new Date('2027-01-03T03:00:00Z');
-  logs = [];
-  const write = (...args: unknown[]) => {
-    logs.push(args.map(String).join(' '));
-  };
-  const logger: LoggerService = { log: write, warn: write, error: write };
-  const module = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(Clock)
-    .useValue({ today: () => todayInSeoul(now) })
-    .compile();
-  // 요청 제한 횟수는 앱마다 따로 센다
-  app = configureApp(
-    module.createNestApplication<NestExpressApplication>({ logger }),
-  );
-  await app.init();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  vi.unstubAllEnvs();
-  await app.close();
-});
-afterAll(() => prisma.$disconnect());
-
-const http = () => request(app.getHttpServer());
-const get = (path: string, cookie = '') =>
-  http().get(`/api${path}`).set('Cookie', cookie);
-const post = (path: string, body: object = {}, cookie = '') =>
-  http().post(`/api${path}`).set('Cookie', cookie).send(body);
-
-const patch = (path: string, body: object, cookie = '') =>
-  http().patch(`/api${path}`).set('Cookie', cookie).send(body);
-
-const setCookie = (res: request.Response) =>
-  (res.headers['set-cookie'] as unknown as string[] | undefined)?.[0];
-
-async function createRoom(name = '우리 방') {
-  const res = await post('/rooms', { name }).expect(201);
-  return res.body.code as string;
-}
-
-async function join(code: string, nickname: string) {
-  const res = await post(`/rooms/${code}/sheep`, {
-    nickname,
-    goal: '운동',
-  }).expect(201);
-  return {
-    id: res.body.sheepId as string,
-    token: res.body.token as string,
-    cookie: setCookie(res)!.split(';')[0],
-  };
-}
-
-/** 빠진 날이 missedDays일이 되게 한다 */
-async function neglect(id: string, missedDays: number) {
-  await prisma.sheep.update({
-    where: { id },
-    data: { cleanOn: toDbDate(addDays(todayInSeoul(now), -missedDays - 1)) },
-  });
-}
+useApi();
 
 const snapshot = async () =>
   JSON.stringify([
@@ -113,6 +55,7 @@ describe('방', () => {
           state: 'dirty',
           canWash: false,
           checkedInToday: false,
+          wearing: [],
         },
       ],
       me: null,
@@ -132,7 +75,7 @@ describe('방', () => {
     for (const { id } of [me, dirty, washed]) await neglect(id, 7);
     await post(`/rooms/${code}/sheep/${washed.id}/wash`, {}, fluffy.cookie);
     // 다음 날에도 주인이 인증하기 전에는 못 씻긴다
-    now = new Date('2027-01-04T03:00:00Z');
+    setNow('2027-01-04T03:00:00Z');
     await neglect(fluffy.id, 0);
 
     const res = await get(`/rooms/${code}`, me.cookie).expect(200);
@@ -141,6 +84,10 @@ describe('방', () => {
       sheepId: me.id,
       checkedInToday: false,
       fur: 0,
+      unseenNews: 0,
+      medals: 0,
+      newMedals: [],
+      firstMedals: true,
     });
     expect(
       res.body.sheep.map((s: { nickname: string; canWash: boolean }) => [
@@ -166,11 +113,11 @@ describe('방', () => {
     // 입장한 날은 clean_on이 오늘이어도 인증한 것이 아니다
     expect(await view()).toEqual([false, 'fluffy']);
     await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
-    now = new Date('2027-01-03T14:59:59Z');
+    setNow('2027-01-03T14:59:59Z');
     expect(await view()).toEqual([true, 'fluffy']);
-    now = new Date('2027-01-03T15:00:00Z');
+    setNow('2027-01-03T15:00:00Z');
     expect(await view()).toEqual([false, 'fluffy']);
-    now = new Date('2027-01-04T15:00:00Z');
+    setNow('2027-01-04T15:00:00Z');
     expect(await view()).toEqual([false, 'dusty']);
   });
 
@@ -380,7 +327,7 @@ describe('털이 자란 칸', () => {
     const seen = [await left()];
     // 하루 걸러 인증한다
     for (let i = 0; i < 7; i++) {
-      now = new Date(Date.parse('2027-01-03T03:00:00Z') + i * 2 * 86_400_000);
+      setNow(Date.parse('2027-01-03T03:00:00Z') + i * 2 * 86_400_000);
       await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
       seen.push(await left());
     }
@@ -393,7 +340,7 @@ describe('이름과 목표 바꾸기', () => {
     const code = await createRoom();
     const me = await join(code, '나');
     await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
-    now = new Date('2027-01-04T03:00:00Z');
+    setNow('2027-01-04T03:00:00Z');
     await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
     const checkins = await prisma.checkin.findMany();
     const before = await get(`/rooms/${code}`, me.cookie).expect(200);
@@ -459,57 +406,6 @@ describe('이름과 목표 바꾸기', () => {
   });
 });
 
-describe('씻김 소식', () => {
-  it('안 본 소식만 주고, 보낸 id만 읽음으로 바꾼다', async () => {
-    const code = await createRoom();
-    const me = await join(code, '나');
-    const friend = await join(code, '친구');
-    await neglect(me.id, 30);
-    await post(`/rooms/${code}/sheep/${me.id}/wash`, {}, friend.cookie);
-    const path = `/rooms/${code}/me/washes`;
-
-    const first = await get(path, me.cookie).expect(200);
-    expect(first.body).toEqual({
-      washes: [
-        {
-          id: expect.any(String),
-          washerNickname: '친구',
-          washedOn: '2027-01-03',
-        },
-      ],
-    });
-
-    // 소식을 보는 사이에 새 소식이 왔다
-    now = new Date('2027-01-04T03:00:00Z');
-    await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
-    await neglect(me.id, 30);
-    await post(`/rooms/${code}/sheep/${me.id}/wash`, {}, friend.cookie).expect(
-      200,
-    );
-    const ids = [first.body.washes[0].id];
-    await post(`${path}/seen`, { ids }, me.cookie).expect(204);
-
-    const second = await get(path, me.cookie).expect(200);
-    expect(second.body.washes).toHaveLength(1);
-    expect(second.body.washes[0].washedOn).toBe('2027-01-04');
-  });
-
-  it('남의 소식은 읽음으로 바꿀 수 없다', async () => {
-    const code = await createRoom();
-    const me = await join(code, '나');
-    const friend = await join(code, '친구');
-    await neglect(friend.id, 7);
-    await post(`/rooms/${code}/sheep/${friend.id}/wash`, {}, me.cookie);
-    const { id } = await prisma.wash.findFirstOrThrow();
-    await post(
-      `/rooms/${code}/me/washes/seen`,
-      { ids: [id] },
-      me.cookie,
-    ).expect(204);
-    expect((await prisma.wash.findFirstOrThrow()).seenAt).toBeNull();
-  });
-});
-
 describe('다른 방 쿠키', () => {
   it('이름을 바꿔 넣어도 아무것도 할 수 없다', async () => {
     const [codeA, codeB] = [await createRoom('A'), await createRoom('B')];
@@ -529,8 +425,13 @@ describe('다른 방 쿠키', () => {
         await post(`/rooms/${codeB}/me/checkin`, {}, cookie),
         await post(`/rooms/${codeB}/sheep/${b.id}/wash`, {}, cookie),
         await patch(`/rooms/${codeB}/me`, { goal: '낮잠' }, cookie),
-        await get(`/rooms/${codeB}/me/washes`, cookie),
-        await post(`/rooms/${codeB}/me/washes/seen`, { ids: [a.id] }, cookie),
+        await get(`/rooms/${codeB}/me/news`, cookie),
+        await post(`/rooms/${codeB}/me/news/seen`, { ids: [a.id] }, cookie),
+        await post(`/rooms/${codeB}/me/recovery`, {}, cookie),
+        await post(`/rooms/${codeB}/me/shear`, {}, cookie),
+        await get(`/rooms/${codeB}/me/closet`, cookie),
+        await get(`/rooms/${codeB}/me/badges`, cookie),
+        await post(`/rooms/${codeB}/me/plays`, { kind: 'pet' }, cookie),
       ]) {
         expect([res.status, res.body.code]).toEqual([401, 'NOT_JOINED']);
       }
@@ -671,7 +572,7 @@ describe('에러와 토큰 숨기기', () => {
     expect(broken.body.message).toMatch(/^[^a-z]+$/i);
   });
 
-  it('토큰은 입장 응답에만 있고, 해시는 어디에도 없다', async () => {
+  it('토큰은 입장과 되찾기 링크 응답에만 있고, 해시는 어디에도 없다', async () => {
     const code = await createRoom();
     const me = await join(code, '나');
     const friend = await join(code, '친구');
@@ -681,7 +582,7 @@ describe('에러와 토큰 숨기기', () => {
       await get(`/rooms/${code}`, me.cookie),
       await post(`/rooms/${code}/me/checkin`, {}, me.cookie),
       await post(`/rooms/${code}/sheep/${friend.id}/wash`, {}, me.cookie),
-      await get(`/rooms/${code}/me/washes`, friend.cookie),
+      await get(`/rooms/${code}/me/news`, friend.cookie),
       await post(`/rooms/${code}/recover`, { token: me.token }),
       await post(`/rooms/${code}/recover`, { token: me.token }, friend.cookie),
     ];

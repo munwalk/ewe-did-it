@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { inTransaction, lockSheep, type Tx } from '../prisma/transaction.js';
 import type { DateString } from './seoul-date.js';
+import { getSheepState } from './sheep-state.js';
 import { createToken, hashToken } from './token.js';
 import { checkWash, type WashRejection } from './wash-rule.js';
 
@@ -25,11 +27,6 @@ export type WashSheepResult =
 
 /**
  * 이름과 목표 바꾸기 말고는 모두 행을 먼저 잠그고, 잠근 다음에 상태를 읽는다.
- * READ COMMITTED라서 잠금을 기다린 뒤의 조회는 앞 요청이 커밋한 값을 본다.
- *
- * FOR UPDATE를 쓰면 안 된다. washes에 기록을 넣을 때 washer_id 외래 키가
- * 씻겨주는 양에 FOR KEY SHARE를 걸어서, 서로 동시에 씻기면 데드락이 난다.
- * FOR NO KEY UPDATE는 FOR KEY SHARE와 부딪히지 않는다.
  */
 @Injectable()
 export class SheepService {
@@ -67,18 +64,35 @@ export class SheepService {
     });
   }
 
-  /** 같은 날 다시 불러도 결과는 같다. */
-  async checkin(sheepId: string, today: DateString): Promise<void> {
-    await this.transaction(async (tx) => {
+  /**
+   * 같은 날 다시 불러도 결과는 같다.
+   * bath는 욕조에서 인증했다는 뜻이고, 정말 더러웠을 때만 남긴다.
+   */
+  async checkin(
+    sheepId: string,
+    today: DateString,
+    bath = false,
+  ): Promise<{ lastShearedOn: DateString | null }> {
+    return this.transaction(async (tx) => {
       await lockSheep(tx, sheepId);
+      const { cleanOn, shears } = await tx.sheep.findUniqueOrThrow({
+        where: { id: sheepId },
+        select: {
+          cleanOn: true,
+          shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
+        },
+      });
+      const isDirty = getSheepState(fromDbDate(cleanOn), today) !== 'fluffy';
       await tx.checkin.createMany({
-        data: { sheepId, doneOn: toDbDate(today) },
+        data: { sheepId, doneOn: toDbDate(today), bathed: bath && isDirty },
         skipDuplicates: true,
       });
       await tx.sheep.update({
         where: { id: sheepId },
         data: { cleanOn: toDbDate(today) },
       });
+      const shear = shears.at(0);
+      return { lastShearedOn: shear ? fromDbDate(shear.shearedOn) : null };
     });
   }
 
@@ -142,8 +156,8 @@ export class SheepService {
     });
   }
 
-  private transaction<T>(run: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return this.prisma.$transaction(run, { isolationLevel: 'ReadCommitted' });
+  private transaction<T>(run: (tx: Tx) => Promise<T>) {
+    return inTransaction(this.prisma, run);
   }
 }
 
@@ -172,8 +186,4 @@ export function washFacts({
     lastCheckinOn: checkin ? fromDbDate(checkin.doneOn) : null,
     lastWashedOn: wash ? fromDbDate(wash.washedOn) : null,
   };
-}
-
-async function lockSheep(tx: Prisma.TransactionClient, id: string) {
-  await tx.$queryRaw`SELECT id FROM sheep WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
 }
