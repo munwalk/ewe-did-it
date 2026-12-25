@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError, type RoomView } from '../api';
-import { copyText } from '../ui/copyText';
+import { api, ApiError, type RoomView, type Sheep } from '../api';
+import { Meadow } from '../meadow/Meadow';
+import { Stage } from '../meadow/stage';
+import { loadSheepInfo, type SheepInfo } from '../sheep/info';
 import { Sheet } from '../ui/Sheet';
 import { useOnce } from '../ui/useOnce';
-import { JoinSheet } from './JoinSheet';
-import { loadSheepInfo, type SheepInfo } from './layout';
-import { Meadow } from './Meadow';
-import { RecoveryLinkSheet } from './RecoveryLinkSheet';
+import { InviteSheet, seatsLeft } from './InviteSheet';
+import { JoinScreen } from './JoinScreen';
+import { LinkScreen } from './LinkScreen';
+import { type MenuItem, MenuSheet } from './MenuSheet';
+import { TopBar } from './TopBar';
 
 const MAX_SHEEP = 5;
 
 type OpenSheet =
-  | { type: 'join' }
-  | { type: 'link'; token: string }
+  | { type: 'menu' }
+  | { type: 'invite' }
   | { type: 'replace'; token: string }
   | { type: 'retry'; token: string; message: string };
 
@@ -30,6 +33,13 @@ export function RoomPage({ code }: { code: string }) {
   const [loadError, setLoadError] = useState<ApiError>();
   const [sheet, setSheet] = useState<OpenSheet>();
   const [notice, setNotice] = useState('');
+  /** 방금 입장했다. 토큰은 링크 화면을 떠나면 버린다 */
+  const [newSheep, setNewSheep] = useState<{
+    token: string;
+    nickname: string;
+  }>();
+  const [looking, setLooking] = useState(false);
+  const [stage] = useState(() => new Stage());
   const lastLoad = useRef(0);
 
   const load = useCallback(async () => {
@@ -105,14 +115,23 @@ export function RoomPage({ code }: { code: string }) {
   const [checkin, checkingIn] = useOnce(
     useCallback(async () => {
       setNotice('');
+      const mark = (change: Partial<Sheep>) =>
+        setData(
+          (current) =>
+            current && { ...current, view: changeMine(current.view, change) },
+        );
       try {
         const { state } = await api.checkin(code);
-        setData((current) => current && markCheckedIn(current, state));
+        mark({ checkedInToday: true });
+        // 다 모인 다음에 뽀송해지는 걸 보여준다
+        await stage.gatherAround();
+        mark({ state });
+        stage.cheer();
       } catch (cause) {
         setNotice((cause as Error).message);
       }
       await load();
-    }, [code, load]),
+    }, [code, load, stage]),
   );
 
   const roomName = data?.view.room.name;
@@ -126,29 +145,9 @@ export function RoomPage({ code }: { code: string }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const [invite] = useOnce(
-    useCallback(async () => {
-      // 토큰이 들어간 되찾기 링크가 아니라 방 주소만 보낸다
-      const url = `${window.location.origin}/r/${code}`;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: roomName, url });
-          return;
-        } catch (cause) {
-          if ((cause as Error).name === 'AbortError') return;
-        }
-      }
-      setNotice(
-        (await copyText(url))
-          ? '초대 링크를 복사했어요. 단톡방에 붙여 주세요'
-          : '복사가 안 됐어요. 주소창의 주소를 보내 주세요',
-      );
-    }, [code, roomName]),
-  );
-
   const joined = useCallback(
-    (token: string) => {
-      setSheet({ type: 'link', token });
+    (token: string, nickname: string) => {
+      setNewSheep({ token, nickname });
       void load();
     },
     [load],
@@ -156,93 +155,11 @@ export function RoomPage({ code }: { code: string }) {
   const outdated = useCallback(() => void load(), [load]);
   const closeSheet = () => setSheet(undefined);
 
-  return (
-    <main className="screen">
-      {data ? (
-        <Meadow {...data} />
-      ) : (
-        <div className="scene">
-          <div className="message">
-            {loadError ? (
-              <>
-                <h1>{loadError.message}</h1>
-                {loadError.code === 'ROOM_NOT_FOUND' ? (
-                  <Link className="button primary" to="/">
-                    첫 화면으로 가기
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    className="button primary"
-                    onClick={() => void load()}
-                  >
-                    다시 불러오기
-                  </button>
-                )}
-              </>
-            ) : (
-              <p>양들을 부르는 중이에요</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {data && (
-        <div className="actions">
-          <p className="notice" role="status">
-            {notice}
-          </p>
-          <div className="row">
-            {data.view.me ? (
-              <>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => void invite()}
-                >
-                  친구 부르기
-                </button>
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={checkingIn || data.view.me.checkedInToday}
-                  onClick={() => void checkin()}
-                >
-                  {data.view.me.checkedInToday ? '오늘은 끝!' : '오늘 했어요'}
-                </button>
-              </>
-            ) : data.view.sheep.length >= MAX_SHEEP ? (
-              <p className="full">다섯 마리가 다 찼어요. 구경만 할 수 있어요</p>
-            ) : (
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => setSheet({ type: 'join' })}
-              >
-                나도 양 넣기
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {sheet?.type === 'join' && (
-        <JoinSheet
-          code={code}
-          onJoined={joined}
-          onOutdated={outdated}
-          onClose={closeSheet}
-        />
-      )}
-      {sheet?.type === 'link' && (
-        <RecoveryLinkSheet
-          link={`${window.location.origin}/r/${code}#key=${sheet.token}`}
-          onClose={closeSheet}
-        />
-      )}
+  const dialogs = (
+    <>
       {sheet?.type === 'replace' && (
         <Sheet title="지금 양 대신 바꿀까요?" onDismiss={closeSheet}>
-          <p>
+          <p className="card-text">
             이 브라우저에는 이 방의 다른 양이 있어요. 바꾸면 지금 양은 그 양의
             되찾기 링크로만 다시 만날 수 있어요.
           </p>
@@ -263,41 +180,157 @@ export function RoomPage({ code }: { code: string }) {
       )}
       {sheet?.type === 'retry' && (
         <Sheet title="아직 양을 못 되찾았어요" onDismiss={closeSheet}>
-          <p>{sheet.message}</p>
-          <div className="row">
-            <button type="button" className="button" onClick={closeSheet}>
-              닫기
-            </button>
-            <button
-              type="button"
-              className="button primary"
-              disabled={recovering}
-              onClick={() => void recover(sheet.token, false)}
-            >
-              다시 해보기
-            </button>
-          </div>
+          <p className="card-text">{sheet.message}</p>
+          <button
+            type="button"
+            className="button primary"
+            disabled={recovering}
+            onClick={() => void recover(sheet.token, false)}
+          >
+            다시 해보기
+          </button>
         </Sheet>
       )}
+    </>
+  );
+
+  if (!data) {
+    return (
+      <main className="screen">
+        <div className="scene" />
+        <div className="message">
+          {loadError ? (
+            <>
+              <h1>{loadError.message}</h1>
+              {loadError.code === 'ROOM_NOT_FOUND' ? (
+                <Link className="button primary" to="/">
+                  첫 화면으로 가기
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => void load()}
+                >
+                  다시 불러오기
+                </button>
+              )}
+            </>
+          ) : (
+            <p>양들을 부르는 중이에요</p>
+          )}
+        </div>
+        {dialogs}
+      </main>
+    );
+  }
+
+  const { view, info } = data;
+  const left = MAX_SHEEP - view.sheep.length;
+
+  if (newSheep) {
+    return (
+      <LinkScreen
+        code={code}
+        roomName={view.room.name}
+        info={info}
+        {...newSheep}
+        onDone={() => setNewSheep(undefined)}
+      />
+    );
+  }
+
+  if (!view.me && left > 0 && !looking) {
+    return (
+      <>
+        <JoinScreen
+          code={code}
+          info={info}
+          onJoined={joined}
+          onOutdated={outdated}
+          onLook={() => setLooking(true)}
+        />
+        <Notice text={notice} />
+        {dialogs}
+      </>
+    );
+  }
+
+  const menu: MenuItem[] = [];
+  if (left > 0) {
+    menu.push({
+      name: '친구 부르기',
+      note: seatsLeft(left),
+      image: '/objects/sign.webp',
+      onOpen: () => setSheet({ type: 'invite' }),
+    });
+  }
+
+  return (
+    <main className="screen meadow">
+      <Meadow stage={stage} info={info} view={view} />
+      <TopBar
+        stage={stage}
+        view={view}
+        onMenu={menu.length > 0 ? () => setSheet({ type: 'menu' }) : undefined}
+      />
+      <div className="actions">
+        {view.me ? (
+          <button
+            type="button"
+            className="button primary"
+            disabled={checkingIn || view.me.checkedInToday}
+            data-done={view.me.checkedInToday}
+            onClick={() => void checkin()}
+          >
+            {view.me.checkedInToday ? '오늘은 끝!' : '오늘 했어요'}
+          </button>
+        ) : left > 0 ? (
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => setLooking(false)}
+          >
+            나도 양 넣기
+          </button>
+        ) : (
+          <p className="full">다섯 마리가 다 찼어요. 구경만 할 수 있어요</p>
+        )}
+      </div>
+      <Notice text={notice} />
+      {sheet?.type === 'menu' && (
+        <MenuSheet items={menu} onClose={closeSheet} />
+      )}
+      {sheet?.type === 'invite' && (
+        <InviteSheet
+          code={code}
+          roomName={view.room.name}
+          left={left}
+          onClose={closeSheet}
+        />
+      )}
+      {dialogs}
     </main>
   );
 }
 
-function markCheckedIn(
-  data: { view: RoomView; info: SheepInfo },
-  state: RoomView['sheep'][number]['state'],
-) {
-  const { view } = data;
-  if (!view.me) return data;
-  const { sheepId } = view.me;
+function Notice({ text }: { text: string }) {
+  return (
+    <p className="notice" role="status">
+      {text}
+    </p>
+  );
+}
+
+/** 내 양을 고친다. 서버 응답을 기다리지 않고 화면을 먼저 바꿀 때 쓴다 */
+function changeMine(view: RoomView, change: Partial<Sheep>): RoomView {
+  const { me } = view;
+  if (!me) return view;
   return {
-    ...data,
-    view: {
-      ...view,
-      me: { sheepId, checkedInToday: true },
-      sheep: view.sheep.map((sheep) =>
-        sheep.id === sheepId ? { ...sheep, state } : sheep,
-      ),
-    },
+    ...view,
+    me: { ...me, checkedInToday: change.checkedInToday ?? me.checkedInToday },
+    sheep: view.sheep.map((sheep) =>
+      sheep.id === me.sheepId ? { ...sheep, ...change } : sheep,
+    ),
   };
 }

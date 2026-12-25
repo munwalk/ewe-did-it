@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
+import type { Page } from '@playwright/test';
 import { TEST_DATABASE_URL } from '../playwright.config';
 
 // pg는 서버에 이미 있는 것을 쓴다
@@ -51,6 +52,22 @@ export async function seedRoom(count: number, long = false, mine = 0) {
   }
   return { code, token };
 }
+
+/** 내 양이 있는 사람으로 들어간다. 되찾기는 10분에 20번까지라 쿠키를 바로 넣는다 */
+export const enter = (
+  page: Page,
+  { code, token }: { code: string; token: string },
+) =>
+  page.context().addCookies([
+    {
+      name: `ewe_${code}`,
+      value: token,
+      domain: '127.0.0.1',
+      path: `/api/rooms/${code}`,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ]);
 
 /** 방에 양을 한 마리 더 넣는다. */
 export async function addSheep(code: string) {

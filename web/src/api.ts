@@ -1,4 +1,6 @@
-export type SheepState = 'fluffy' | 'dusty' | 'dirty' | 'sulky';
+import type { Item } from './sheep/sprites';
+
+export type SheepState = 'fluffy' | 'dusty' | 'dirty' | 'sulky' | 'shorn';
 
 export interface Sheep {
   id: string;
@@ -6,13 +8,15 @@ export interface Sheep {
   goal: string;
   state: SheepState;
   canWash: boolean;
+  checkedInToday: boolean;
+  wearing?: Item[];
 }
 
 export interface RoomView {
   room: { code: string; name: string };
   /** 입장한 순서 */
   sheep: Sheep[];
-  me: { sheepId: string; checkedInToday: boolean } | null;
+  me: { sheepId: string; checkedInToday: boolean; fur: number } | null;
 }
 
 /** message는 서버가 준 한국어 문구라서 화면에 그대로 띄운다. */

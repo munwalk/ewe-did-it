@@ -8,7 +8,7 @@ import type { RoomView, Sheep } from './api';
 
 const CODE = 'AbCdEf123456';
 const TOKEN = 'k'.repeat(43);
-const sheepJson = readFileSync('public/sheep/sheep.json', 'utf8');
+const publicFile = (path: string) => readFileSync(`public${path}`, 'utf8');
 
 const sheep = (n: number): Sheep => ({
   id: `sheep-${n}`,
@@ -16,6 +16,7 @@ const sheep = (n: number): Sheep => ({
   goal: `목표${n}`,
   state: 'fluffy',
   canWash: false,
+  checkedInToday: false,
 });
 
 let view: RoomView;
@@ -33,7 +34,7 @@ function room(count: number, me: number | null = null, checkedIn = false) {
     me:
       me === null
         ? null
-        : { sheepId: `sheep-${me}`, checkedInToday: checkedIn },
+        : { sheepId: `sheep-${me}`, checkedInToday: checkedIn, fur: 0 },
   };
 }
 
@@ -58,8 +59,20 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
-    if (path === '/sheep/sheep.json') return new Response(sheepJson);
+    if (path.startsWith('/sheep/')) return new Response(publicFile(path));
     const body = init.body ? JSON.parse(init.body as string) : undefined;
     calls.push({ path: `${init.method} ${path}`, body });
     const key = Object.keys(replies).find((end) =>
@@ -79,20 +92,23 @@ it('방을 만들면 그 방으로 간다. 두 번 눌러도 요청은 한 번�
   open('/');
   await userEvent.click(await button('양떼 방 만들기'));
   await userEvent.type(screen.getByLabelText(/방 이름/), '새해 방');
-  await userEvent.dblClick(await button('만들기'));
+  await userEvent.dblClick(await button('다음'));
 
-  expect(await screen.findByRole('heading', { name: '새해 방' })).toBeTruthy();
+  expect(await button('양 데려오기')).toBeTruthy();
   expect(window.location.pathname).toBe(`/r/${CODE}`);
   expect(posts('/api/rooms')).toEqual([
     { path: 'POST /api/rooms', body: { name: '새해 방' } },
   ]);
 });
 
-it('내 양이 없으면 들판을 먼저 보여주고 "나도 양 넣기"를 준다', async () => {
+it('내 양이 없으면 양 만들기가 먼저 나오고, 구경만 할 수도 있다', async () => {
   open(`/r/${CODE}`);
+  await userEvent.click(await button('구경만 할래요'));
   expect(await button('나도 양 넣기')).toBeTruthy();
-  expect(screen.getByText('양0')).toBeTruthy();
+  expect(await button(/양0/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: '오늘 했어요' })).toBeNull();
+  await userEvent.click(await button('나도 양 넣기'));
+  expect(await button('양 데려오기')).toBeTruthy();
 });
 
 it('5명이 넘는 옛날 방도 열린다. 자리가 있는 양까지만 보인다', async () => {
@@ -105,7 +121,7 @@ it('5명이 넘는 옛날 방도 열린다. 자리가 있는 양까지만 보인
 it('5명이 넘는 옛날 방에서도 내 양은 꼭 보인다', async () => {
   room(7, 6);
   open(`/r/${CODE}`);
-  expect(await screen.findByText('나')).toBeTruthy();
+  expect(await button(/^내 양 양6/)).toBeTruthy();
   expect(screen.getAllByRole('listitem')).toHaveLength(5);
 });
 
@@ -120,16 +136,16 @@ it('방이 꽉 차도 내 양이 있으면 인증할 수 있다', async () => {
   room(5, 3);
   open(`/r/${CODE}`);
   expect(await button('오늘 했어요')).toBeTruthy();
-  expect(screen.getByText('나')).toBeTruthy();
+  expect(await button(/^내 양 양3/)).toBeTruthy();
 });
 
 it('양은 서버가 준 순서대로 자리에 놓인다', async () => {
   room(5);
   open(`/r/${CODE}`);
-  await screen.findByText('양0');
+  await button(/양0/);
   const names = screen
     .getAllByRole('listitem')
-    .map((item) => item.querySelector('b')?.textContent);
+    .map((item) => item.querySelector('.name-tag')?.textContent);
   expect(names).toEqual(['양0', '양1', '양2', '양3', '양4']);
 });
 
@@ -158,60 +174,60 @@ it('인증에 실패하면 이유를 알려주고 다시 누를 수 있다', asy
   expect(posts('/me/checkin')).toHaveLength(2);
 });
 
+it('들판 위에 몇 명이 했는지 보인다', async () => {
+  room(4, 0);
+  view.sheep[1].checkedInToday = true;
+  view.sheep[2].checkedInToday = true;
+  open(`/r/${CODE}`);
+  expect(await screen.findByText('네 명 중 두 명 했어요')).toBeTruthy();
+});
+
+it('양을 누르면 폴짝 뛰고 한마디 한다', async () => {
+  room(2, 0);
+  open(`/r/${CODE}`);
+  await userEvent.click(await button(/^내 양/));
+  expect(await screen.findByText('왔어?')).toBeTruthy();
+  await userEvent.click(await button(/^양1/));
+  expect(await screen.findByText('안녕!')).toBeTruthy();
+});
+
 async function joinRoom() {
   replies['POST /api/rooms/' + CODE + '/sheep'] = () => {
     room(3, 2);
     return json({ sheepId: 'sheep-2', token: TOKEN }, 201);
   };
   open(`/r/${CODE}`);
-  await userEvent.click(await button('나도 양 넣기'));
-  await userEvent.type(screen.getByLabelText(/닉네임/), '선장');
+  await userEvent.type(await screen.findByLabelText(/이름/), '선장');
   await userEvent.type(screen.getByLabelText(/목표/), '운동');
-  await userEvent.dblClick(await button('양 넣기'));
-  await screen.findByText(/나만 보는 링크예요/);
+  await userEvent.dblClick(await button('양 데려오기'));
+  await screen.findByRole('heading', { name: '내 양이 생겼어요' });
 }
 
-it('입장하면 되찾기 링크를 보여주고, 복사하면 그냥 닫힌다', async () => {
+it('입장하면 링크 화면이 나오고 되찾기 링크를 복사할 수 있다', async () => {
   const user = userEvent.setup();
   await joinRoom();
   expect(posts('/sheep')).toHaveLength(1);
-  expect(
-    screen.getByText(
-      '나만 보는 링크예요. 단톡방에 올리면 다른 사람이 내 양을 가져갈 수 있어요',
-    ),
-  ).toBeTruthy();
-
   await user.click(await button('되찾기 링크 복사'));
+  expect(await screen.findByText(/나만 보는 링크예요/)).toBeTruthy();
   expect(await navigator.clipboard.readText()).toBe(
     `${window.location.origin}/r/${CODE}#key=${TOKEN}`,
   );
   await user.click(await button('들판으로 가기'));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await button('오늘 했어요')).toBeTruthy();
 });
 
-it('되찾기 링크를 복사하지 않고 닫으려 하면 한 번 물어본다', async () => {
+it('링크 화면에서 단톡방에 보내는 링크에는 토큰이 없다', async () => {
+  const user = userEvent.setup();
   await joinRoom();
-  await userEvent.click(await button('들판으로 가기'));
-  expect(screen.getByText(/아직 복사하지 않았어요/)).toBeTruthy();
-  expect(screen.getByRole('dialog')).toBeTruthy();
-  await userEvent.click(await button('그냥 닫기'));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-});
-
-it('뒤로 가기나 Esc로 닫으려 해도 물어본다', async () => {
-  await joinRoom();
-  const dialog = screen.getByRole<HTMLDialogElement>('dialog');
-  // 브라우저가 cancel을 건너뛰고 바로 닫아버리는 경우
-  dialog.open = false;
-  dialog.dispatchEvent(new Event('close'));
-  expect(await screen.findByText(/아직 복사하지 않았어요/)).toBeTruthy();
-  expect(dialog.open).toBe(true);
+  await user.click(await button('단톡방에 링크 보내기'));
+  expect(await button('링크를 복사했어요')).toBeTruthy();
+  expect(await navigator.clipboard.readText()).toBe(
+    `${window.location.origin}/r/${CODE}`,
+  );
 });
 
 it('"이미 양이 있어요"를 누르면 돌아오는 방법을 알려준다', async () => {
   open(`/r/${CODE}`);
-  await userEvent.click(await button('나도 양 넣기'));
   await userEvent.click(await button('이미 양이 있어요'));
   expect(
     screen.getByText('처음 들어온 브라우저로 열거나 되찾기 링크로 들어오세요'),
@@ -222,7 +238,10 @@ it('친구 부르기는 토큰이 없는 방 주소만 복사한다', async () =
   const user = userEvent.setup();
   room(2, 0);
   open(`/r/${CODE}`);
-  await user.click(await button('친구 부르기'));
+  await user.click(await button('메뉴'));
+  await user.click(await button(/^친구 부르기/));
+  expect(screen.getByText(/세 자리 남았어요/)).toBeTruthy();
+  await user.click(await button('단톡방에 링크 보내기'));
   expect(await navigator.clipboard.readText()).toBe(
     `${window.location.origin}/r/${CODE}`,
   );
@@ -306,10 +325,18 @@ it('없는 방이면 첫 화면으로 가는 길을 준다', async () => {
   expect(screen.getByRole('link', { name: /첫 화면/ })).toBeTruthy();
 });
 
+it('다섯 명이 다 차면 메뉴에 친구 부르기가 없다', async () => {
+  room(5, 0);
+  open(`/r/${CODE}`);
+  await button('오늘 했어요');
+  expect(screen.queryByRole('button', { name: '메뉴' })).toBeNull();
+});
+
 it('다른 앱에 갔다 돌아오면 들판을 다시 불러온다', async () => {
   open(`/r/${CODE}`);
-  await screen.findByText('양0');
+  await userEvent.click(await button('구경만 할래요'));
+  await button(/양0/);
   view.sheep[0].nickname = '새이름';
   document.dispatchEvent(new Event('visibilitychange'));
-  expect(await screen.findByText('새이름')).toBeTruthy();
+  expect(await button(/새이름/)).toBeTruthy();
 });

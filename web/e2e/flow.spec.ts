@@ -1,40 +1,40 @@
-import { expect } from '@playwright/test';
-import { seedRoom } from './seed';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { enter, seedRoom } from './seed';
 import { test } from './test';
 
 const SHOTS = 'screenshots';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+async function join(page: Page) {
+  await page.getByLabel('이름').fill('선장');
+  await page.getByLabel('매일 할 목표').fill('운동');
+  await page.getByRole('button', { name: '양 데려오기' }).dblclick();
+  await expect(
+    page.getByRole('heading', { name: '내 양이 생겼어요' }),
+  ).toBeVisible();
+}
+
 test('방 만들기부터 되찾기까지', async ({ page, browser }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '양떼 방 만들기' }).click();
   await page.getByLabel('방 이름').fill('새해 방');
-  await page.screenshot({ path: `${SHOTS}/create-room.png` });
-  await page.getByRole('button', { name: '만들기', exact: true }).dblclick();
-  await expect(page.getByRole('heading', { name: '새해 방' })).toBeVisible();
-  await expect(page.getByText('아직 아무도 없어요')).toBeVisible();
-  const roomUrl = page.url();
-  expect(roomUrl).toMatch(/\/r\/[A-Za-z0-9]{12}$/);
+  await expect(page.locator('.sign-text')).toHaveText('새해 방');
+  await page.screenshot({ path: `${SHOTS}/make-room.png` });
+  await page.getByRole('button', { name: '다음' }).dblclick();
 
-  await page.getByRole('button', { name: '나도 양 넣기' }).click();
   await page.getByRole('button', { name: '이미 양이 있어요' }).click();
   await page.screenshot({ path: `${SHOTS}/join.png` });
-  await page.getByLabel('닉네임').fill('선장');
-  await page.getByLabel('매일 할 목표').fill('운동');
-  await page.getByRole('button', { name: '양 넣기', exact: true }).dblclick();
-  await expect(page.getByText(/나만 보는 링크예요/)).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/recovery-link.png` });
-
-  // 복사하지 않고는 Esc를 여러 번 눌러도 그냥 닫히지 않는다
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
-  await expect(page.getByText(/아직 복사하지 않았어요/)).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/recovery-link-ask.png` });
+  const roomUrl = page.url();
+  expect(roomUrl).toMatch(/\/r\/[A-Za-z0-9]{12}$/);
+  await join(page);
+  await page.screenshot({ path: `${SHOTS}/link.png` });
   await page.getByRole('button', { name: '되찾기 링크 복사' }).click();
+  await expect(page.getByText(/나만 보는 링크예요/)).toBeVisible();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link.startsWith(`${roomUrl}#key=`)).toBe(true);
   await page.getByRole('button', { name: '들판으로 가기' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '새해 방' })).toBeVisible();
 
   // 버튼이 비활성화되기 전에 연달아 누른다
   let checkins = 0;
@@ -58,7 +58,7 @@ test('방 만들기부터 되찾기까지', async ({ page, browser }) => {
   const phone = await other.newPage();
   await phone.goto(roomUrl);
   await expect(
-    phone.getByRole('button', { name: '나도 양 넣기' }),
+    phone.getByRole('button', { name: '양 데려오기' }),
   ).toBeVisible();
   // 이미 방을 보고 있는 탭에 되찾기 링크를 넣는다
   await phone.goto(link);
@@ -70,52 +70,22 @@ test('방 만들기부터 되찾기까지', async ({ page, browser }) => {
 test('다른 양이 있으면 바꿀지 물어본다', async ({ page }) => {
   const { code, token } = await seedRoom(3);
   await page.goto(`/r/${code}`);
-  await page.getByRole('button', { name: '나도 양 넣기' }).click();
-  await page.getByLabel('닉네임').fill('선장');
-  await page.getByLabel('매일 할 목표').fill('운동');
-  await page.getByRole('button', { name: '양 넣기', exact: true }).click();
-  await page.getByRole('button', { name: '되찾기 링크 복사' }).click();
+  await join(page);
   await page.getByRole('button', { name: '들판으로 가기' }).click();
-  const mine = page.locator('.flock li', {
-    has: page.getByText('나', { exact: true }),
-  });
-  await expect(mine).toContainText('운동');
+  await expect(page.getByRole('button', { name: /^내 양 선장/ })).toBeVisible();
 
   await page.goto(`/r/${code}#key=${token}`);
   await expect(page.getByText('지금 양 대신 바꿀까요?')).toBeVisible();
   expect(page.url()).not.toContain('#');
   await page.screenshot({ path: `${SHOTS}/replace.png` });
   await page.getByRole('button', { name: '그대로 둘게요' }).click();
-  await expect(mine).toContainText('운동');
+  await expect(page.getByRole('button', { name: /^내 양 선장/ })).toBeVisible();
 
   await page.goto(`/r/${code}#key=${token}`);
   await page.getByRole('button', { name: '바꿀게요' }).click();
-  await expect(mine).toContainText('책 10쪽');
-});
-
-test('5명이 찬 방은 구경만 한다. 자리는 새로고침해도 같다', async ({
-  page,
-}) => {
-  const { code } = await seedRoom(5);
-  const places = () =>
-    page
-      .locator('.flock li')
-      .evaluateAll((items) =>
-        items.map((item) => [
-          item.textContent,
-          item.querySelector('img')!.style.cssText,
-        ]),
-      );
-  await page.goto(`/r/${code}`);
-  await expect(page.getByText(/구경만 할 수 있어요/)).toBeVisible();
-  const before = await places();
-  expect(before).toHaveLength(5);
-  for (let i = 0; i < 3; i++) {
-    await page.reload();
-    await expect(page.locator('.flock li')).toHaveCount(5);
-    expect(await places()).toEqual(before);
-  }
-  await page.screenshot({ path: `${SHOTS}/full.png` });
+  await expect(
+    page.getByRole('button', { name: /^내 양 지은0/ }),
+  ).toBeVisible();
 });
 
 test('없는 방', async ({ page }) => {
@@ -123,3 +93,68 @@ test('없는 방', async ({ page }) => {
   await expect(page.getByText('없는 방이에요')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/no-room.png` });
 });
+
+/** 양의 등 한가운데 */
+async function back(sheep: Locator) {
+  const box = (await sheep.locator('.touch').boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height * 0.4 };
+}
+
+test('톡, 문지르기, 들기, 놓기', async ({ page }) => {
+  const room = await seedRoom(3);
+  await enter(page, room);
+  await page.goto(`/r/${room.code}`);
+  const mine = page.getByRole('button', { name: /^내 양/ });
+  await mine.click();
+  await expect(page.getByText('왔어?')).toBeVisible();
+
+  const from = await back(mine);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y, { steps: 4 });
+  await expect(page.getByText('거기 좋아~')).toBeVisible();
+  await expect(mine.locator('.sprite-pet').first()).toBeVisible();
+  await page.mouse.up();
+  await expect(mine.locator('.sprite-pet')).toHaveCount(0);
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await expect(page.getByText('잔디에 내려놓으세요')).toBeVisible();
+  await page.mouse.move(from.x - 60, from.y + 20, { steps: 8 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/held.png` });
+  await page.mouse.up();
+  await expect(mine.locator('.sprite-lift')).toHaveCount(0);
+  const to = await back(mine);
+  expect(to.x).toBeLessThan(from.x - 30);
+  // 놓을 때 톡이 같이 실행되면 안 된다
+  await expect(page.getByText('메에~')).toHaveCount(0);
+});
+
+test('키보드로 양에게 말을 건다', async ({ page }) => {
+  const room = await seedRoom(2);
+  await enter(page, room);
+  await page.goto(`/r/${room.code}`);
+  await page.getByRole('button', { name: /^내 양/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('왔어?')).toBeVisible();
+});
+
+for (const height of [844, 664]) {
+  test(`긴 방 이름과 놀아! 버튼이 겹치지 않는다 ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height });
+    const room = await seedRoom(2, true);
+    await enter(page, room);
+    await page.goto(`/r/${room.code}`);
+    const call = page.getByRole('button', { name: '놀아!' });
+    await expect(call).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const title = (await page.locator('.top-title').boundingBox())!;
+    const button = (await call.boundingBox())!;
+    expect(
+      title.y + title.height <= button.y || title.x + title.width <= button.x,
+    ).toBe(true);
+  });
+}

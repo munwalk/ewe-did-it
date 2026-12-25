@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useRef } from 'react';
 
 interface SheetProps {
   title: string;
-  /** Esc나 뒤로 가기로 닫으려고 할 때. 닫을지는 부모가 정한다 */
+  /** 닫기 버튼, 바깥, Esc, 뒤로 가기로 닫으려고 할 때. 닫을지는 부모가 정한다 */
   onDismiss: () => void;
   children: ReactNode;
 }
@@ -16,10 +16,23 @@ export function Sheet({ title, onDismiss, children }: SheetProps) {
     if (!ref.current?.open) ref.current?.showModal();
   }, []);
 
+  useEffect(() => {
+    const dialog = ref.current!;
+    const dismissOutside = (event: MouseEvent) => {
+      // 바깥을 눌러도 창의 안쪽 여백을 눌러도 target은 창이라 좌표로 가른다
+      if (event.target !== dialog || event.detail === 0) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      const { clientX: x, clientY: y } = event;
+      if (x < left || x > right || y < top || y > bottom) onDismiss();
+    };
+    dialog.addEventListener('click', dismissOutside);
+    return () => dialog.removeEventListener('click', dismissOutside);
+  }, [onDismiss]);
+
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className="card sheet"
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -31,7 +44,12 @@ export function Sheet({ title, onDismiss, children }: SheetProps) {
         onDismiss();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
+      <header className="card-head">
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="small-button" onClick={onDismiss}>
+          닫기
+        </button>
+      </header>
       {children}
     </dialog>
   );

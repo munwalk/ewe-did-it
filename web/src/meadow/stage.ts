@@ -1,0 +1,302 @@
+import type { Sheep } from '../api';
+import { Flock } from './flock';
+import type { Layout, Place } from './geometry';
+import { type DropThing, Hand, type Point } from './hand';
+import { ANSWER, Lines, moodOf, rubLine, WASHED } from './lines';
+
+export type Move = 'hop' | 'hum' | 'puff';
+
+export interface Bit extends Point {
+  id: number;
+  kind: 'wool' | 'dust' | 'fly';
+  size: number;
+  drift: number;
+}
+
+export interface StageInput {
+  /** 자리 순서. 내 양이 첫 번째다 */
+  sheep: Sheep[];
+  myId?: string;
+  slots: Place[];
+  layout: Layout;
+  /** 움직임 줄이기 */
+  calm: boolean;
+}
+
+const HELD_BEFORE = 'ewe:held';
+const MAX_BITS = 12;
+
+function heldBefore() {
+  try {
+    return localStorage.getItem(HELD_BEFORE) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 들판에서 화면에만 있는 것들: 양의 움직임, 말풍선, 날리는 털.
+ * 바뀌면 subscribe한 쪽에 알리고, 화면은 여기 값을 읽어서 그린다.
+ */
+export class Stage {
+  readonly flock: Flock;
+  readonly hand: Hand;
+  readonly says = new Map<string, { text: string; id: number }>();
+  readonly moves = new Map<string, { move: Move; id: number }>();
+  bits: Bit[] = [];
+  private input?: StageInput;
+  private count = 0;
+  private version = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private ticker?: ReturnType<typeof setInterval>;
+  private readonly lines = new Lines();
+  private arrivals: (() => void)[] = [];
+
+  constructor() {
+    const changed = () => this.changed();
+    this.flock = new Flock(changed, (id) => this.arrived(id));
+    this.hand = new Hand(this.flock, {
+      onChange: changed,
+      onPet: (id, long) =>
+        this.withSheep(id, ({ state }, mine) =>
+          this.say(id, rubLine(mine, state, long), 2200),
+        ),
+      onRub: (id, at) => this.rubbed(id, at),
+      onHold: (id) => this.lifted(id),
+      onShake: (id) =>
+        this.withSheep(id, ({ state }, mine) =>
+          this.say(id, this.lines.next(mine, 'shake', state), 1300),
+        ),
+      onLand: (id) =>
+        this.withSheep(id, ({ state }, mine) => {
+          this.move(id, 'hop');
+          this.say(id, this.lines.next(mine, 'down', state), 1300);
+        }),
+      onDrop: (id, _thing, home) => this.sendHome(id, home),
+      thingFor: (id) => this.thingFor(id),
+    });
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getVersion = () => this.version;
+
+  update(input: StageInput) {
+    this.input = input;
+    this.flock.sync(input.sheep, input.slots, input.layout, input.calm);
+  }
+
+  /** 들판에 들어왔을 때. 모여 있다가 잠시 뒤에 놀기 시작한다 */
+  enter() {
+    const me = this.input?.myId;
+    if (me && !heldBefore()) {
+      this.after(700, () => this.say(me, '나 꾹 눌러봐', 2600));
+    }
+    this.after(4200, () => {
+      if (this.flock.mode === 'line' && !this.hand.held) this.flock.play();
+    });
+    // 걷는 동안에도 앞뒤 순서를 맞춘다
+    this.ticker = setInterval(() => {
+      if (this.flock.actors.some((actor) => actor.path.ms > 0)) this.changed();
+    }, 400);
+  }
+
+  leave() {
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    clearInterval(this.ticker);
+    this.hand.dispose();
+    this.flock.dispose();
+    this.says.clear();
+    this.moves.clear();
+    this.bits = [];
+    this.finishArrivals();
+  }
+
+  /** 놀아! / 모여! */
+  toggle() {
+    if (this.flock.mode === 'line') {
+      this.flock.play();
+      return;
+    }
+    this.flock.gather();
+    this.flock.actors.forEach(({ id, state, busy }, i) => {
+      if (busy) return;
+      if (state === 'sulky') {
+        this.after(900, () => {
+          this.say(id, ANSWER.sulky);
+          this.move(id, 'hum');
+        });
+      } else {
+        this.after(i * 160, () => this.say(id, ANSWER[state], 1200));
+      }
+    });
+  }
+
+  tap(id: string) {
+    this.withSheep(id, (sheep, mine) => {
+      this.move(id, sheep.state === 'sulky' ? 'hum' : 'hop');
+      this.say(
+        id,
+        this.alreadyWashed(sheep)
+          ? '아까 고마웠어'
+          : this.lines.next(mine, 'tap', sheep.state),
+      );
+    });
+  }
+
+  /** 내 양이 맨 앞에 설 때까지 기다린다. 걷지 못하면 바로 끝난다 */
+  gatherAround(): Promise<void> {
+    const me = this.flock.find(this.input?.myId ?? '');
+    if (this.flock.mode === 'line' || this.input?.calm || !me) {
+      return Promise.resolve();
+    }
+    this.flock.gather();
+    if (me.state === 'sulky' || me.busy) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.arrivals.push(resolve);
+      // 오는 길에 들거나 다시 놀게 하면 도착하지 않는다
+      this.after(6000, resolve);
+    });
+  }
+
+  /** 오늘 한 것을 다 같이 축하한다 */
+  cheer() {
+    this.input?.sheep.forEach(({ id, state }, i) => {
+      if (id === this.input?.myId) {
+        this.move(id, 'puff');
+        this.say(id, '오늘은 끝!', 2000);
+      } else if (state !== 'sulky') {
+        this.after(250 + i * 90, () => this.move(id, 'hop'));
+      }
+    });
+  }
+
+  say(id: string, text: string, ms = 1500) {
+    const said = ++this.count;
+    this.says.set(id, { text, id: said });
+    this.changed();
+    this.after(ms, () => {
+      if (this.says.get(id)?.id !== said) return;
+      this.says.delete(id);
+      this.changed();
+    });
+  }
+
+  move(id: string, move: Move) {
+    if (this.input?.calm) return;
+    this.moves.set(id, { move, id: ++this.count });
+    this.changed();
+  }
+
+  /** 들고 있는 동안 위쪽에 보여줄 글 */
+  hint(): string | null {
+    const { held } = this.hand;
+    const sheep = this.input?.sheep.find(({ id }) => id === held?.id);
+    if (!held || !sheep) return null;
+    const isClean = moodOf(sheep.state) === 'clean';
+    return isClean && sheep.id !== this.input?.myId
+      ? '흔들흔들'
+      : '잔디에 내려놓으세요';
+  }
+
+  thingFor(_id: string): DropThing | null {
+    return null;
+  }
+
+  private sendHome(id: string, home: Place) {
+    const actor = this.flock.find(id);
+    if (actor) this.flock.land(actor, home, 420);
+  }
+
+  private lifted(id: string) {
+    try {
+      localStorage.setItem(HELD_BEFORE, '1');
+    } catch {
+      // 저장이 막힌 브라우저에서는 다음에 또 알려준다
+    }
+    this.withSheep(id, (sheep, mine) =>
+      this.say(
+        id,
+        this.alreadyWashed(sheep)
+          ? WASHED
+          : this.lines.next(mine, 'held', sheep.state),
+        1600,
+      ),
+    );
+  }
+
+  /** 더러운데 주인이 올 때까지 또 씻길 수 없는 친구 양 */
+  private alreadyWashed(sheep: Sheep) {
+    const { myId } = this.input!;
+    return (
+      myId !== undefined &&
+      sheep.id !== myId &&
+      moodOf(sheep.state) !== 'clean' &&
+      !sheep.canWash
+    );
+  }
+
+  private rubbed(id: string, at: Point) {
+    this.withSheep(id, ({ state }) => {
+      if (this.input?.calm || state === 'sulky' || state === 'shorn') return;
+      const bit = ++this.count;
+      const kind =
+        state === 'fluffy'
+          ? 'wool'
+          : state === 'dirty' && bit % 4 === 0
+            ? 'fly'
+            : 'dust';
+      this.bits = [
+        ...this.bits.slice(1 - MAX_BITS),
+        {
+          ...at,
+          id: bit,
+          kind,
+          size: kind === 'fly' ? 30 : 18 + Math.random() * 14,
+          drift: Math.random() * 90 - 45,
+        },
+      ];
+      this.changed();
+      this.after(kind === 'fly' ? 1800 : 1100, () => {
+        this.bits = this.bits.filter((one) => one.id !== bit);
+        this.changed();
+      });
+    });
+  }
+
+  private arrived(id: string) {
+    this.move(id, 'hop');
+    if (id === this.input?.myId) this.finishArrivals();
+  }
+
+  private finishArrivals() {
+    const arrivals = this.arrivals;
+    this.arrivals = [];
+    for (const resolve of arrivals) resolve();
+  }
+
+  private withSheep(id: string, run: (sheep: Sheep, mine: boolean) => void) {
+    const sheep = this.input?.sheep.find((one) => one.id === id);
+    if (sheep) run(sheep, id === this.input?.myId);
+  }
+
+  private after(ms: number, run: () => void) {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      run();
+    }, ms);
+    this.timers.add(timer);
+  }
+
+  private changed() {
+    this.version++;
+    for (const listener of this.listeners) listener();
+  }
+}
