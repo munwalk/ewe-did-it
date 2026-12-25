@@ -13,7 +13,7 @@ const API_ERRORS = {
   HAS_OTHER_SHEEP: [409, '이 방에 다른 내 양이 있어요. 바꿀까요?'],
   OWN_SHEEP: [409, '내 양은 친구가 씻겨줘야 해요'],
   ALREADY_FLUFFY: [409, '이미 뽀송해요'],
-  ALREADY_WASHED: [409, '오늘은 이미 씻었어요'],
+  ALREADY_WASHED: [409, '이미 씻었어요. 이제 주인 차례예요'],
   TOO_MANY_REQUESTS: [429, '너무 빨라요. 조금 쉬었다 해 주세요'],
   SERVER_ERROR: [500, '앗, 뭔가 엉켰어요. 잠시 뒤에 다시 해 주세요'],
 } as const satisfies Record<string, readonly [number, string]>;

@@ -3,7 +3,9 @@ import { ApiException } from '../common/api-error.js';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { DateString } from '../sheep/seoul-date.js';
+import { checkinsUntilShear } from '../sheep/shear-rule.js';
 import { getSheepState } from '../sheep/sheep-state.js';
+import { washFacts, washFactsSelect } from '../sheep/sheep.service.js';
 import { checkWash } from '../sheep/wash-rule.js';
 import type { Member } from './member.service.js';
 import { createRoomCode, isRoomCode } from './room-code.js';
@@ -46,26 +48,29 @@ export class RoomsService {
         roomId: true,
         nickname: true,
         goal: true,
-        cleanOn: true,
-        washes: { where: { washedOn: toDbDate(today) }, select: { id: true } },
+        ...washFactsSelect,
       },
     });
 
     return {
       room: { code: room.code, name: room.name },
-      sheep: flock.map(({ id, roomId, nickname, goal, washes, ...sheep }) => {
-        const cleanOn = fromDbDate(sheep.cleanOn);
+      sheep: flock.map(({ id, roomId, nickname, goal, ...sheep }) => {
+        const facts = washFacts(sheep);
         const canWash =
           viewer !== null &&
-          washes.length === 0 &&
-          checkWash({ washer: viewer, target: { id, roomId, cleanOn }, today })
+          checkWash({ washer: viewer, target: { id, roomId, ...facts }, today })
             .ok;
-        const state = getSheepState(cleanOn, today);
+        const state = getSheepState(facts.cleanOn, today);
         return { id, nickname, goal, state, canWash };
       }),
       me: viewer && {
         sheepId: viewer.id,
         checkedInToday: await this.hasCheckedIn(viewer.id, today),
+        // 털 깎기는 아직 없어서 깎은 수가 0이다. 만들면 shears를 센다
+        checkinsUntilShear: checkinsUntilShear(
+          await this.prisma.checkin.count({ where: { sheepId: viewer.id } }),
+          0,
+        ),
       },
     };
   }

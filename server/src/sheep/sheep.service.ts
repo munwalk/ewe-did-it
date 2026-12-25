@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { DateString } from './seoul-date.js';
@@ -12,15 +12,19 @@ export type JoinResult =
   | { ok: true; sheepId: string; token: string }
   | { ok: false; reason: 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'NICKNAME_TAKEN' };
 
+export type UpdateProfileResult =
+  | { ok: true; nickname: string; goal: string }
+  | { ok: false; reason: 'NICKNAME_TAKEN' };
+
 export type WashSheepResult =
   | { ok: true; cleanOn: DateString }
   | {
       ok: false;
-      reason: WashRejection | 'SHEEP_NOT_FOUND' | 'ALREADY_WASHED';
+      reason: WashRejection | 'SHEEP_NOT_FOUND';
     };
 
 /**
- * 모두 행을 먼저 잠그고, 잠근 다음에 상태를 읽는다.
+ * 이름과 목표 바꾸기 말고는 모두 행을 먼저 잠그고, 잠근 다음에 상태를 읽는다.
  * READ COMMITTED라서 잠금을 기다린 뒤의 조회는 앞 요청이 커밋한 값을 본다.
  *
  * FOR UPDATE를 쓰면 안 된다. washes에 기록을 넣을 때 washer_id 외래 키가
@@ -78,6 +82,30 @@ export class SheepService {
     });
   }
 
+  /** 보낸 것만 바꾼다. 인증 기록은 양에 달려 있어서 그대로 남는다. */
+  async updateProfile(
+    sheepId: string,
+    { nickname, goal }: { nickname?: string; goal?: string },
+  ): Promise<UpdateProfileResult> {
+    try {
+      const sheep = await this.prisma.sheep.update({
+        where: { id: sheepId },
+        data: { nickname, goal },
+        select: { nickname: true, goal: true },
+      });
+      return { ok: true, ...sheep };
+    } catch (error) {
+      // 이름은 방 안에서 겹칠 수 없다. (room_id, nickname) 유니크 제약이 막는다
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return { ok: false, reason: 'NICKNAME_TAKEN' };
+      }
+      throw error;
+    }
+  }
+
   async wash(
     { washerId, targetId }: { washerId: string; targetId: string },
     today: DateString,
@@ -86,24 +114,18 @@ export class SheepService {
     return this.transaction(async (tx) => {
       await lockSheep(tx, targetId);
       const washer = await tx.sheep.findUnique({ where: { id: washerId } });
-      const target = await tx.sheep.findUnique({ where: { id: targetId } });
+      const target = await tx.sheep.findUnique({
+        where: { id: targetId },
+        select: { id: true, roomId: true, ...washFactsSelect },
+      });
       if (!washer || !target) return { ok: false, reason: 'SHEEP_NOT_FOUND' };
 
       const result = checkWash({
         washer,
-        target: { ...target, cleanOn: fromDbDate(target.cleanOn) },
+        target: { id: target.id, roomId: target.roomId, ...washFacts(target) },
         today,
       });
-      if (!result.ok) {
-        // 씻겨서 뽀송해진 양이면 뽀송하다는 말보다 이미 씻었다고 알려준다
-        if (result.reason === 'ALREADY_FLUFFY') {
-          const washed = await tx.wash.findUnique({
-            where: { sheepId_washedOn: { sheepId: targetId, washedOn } },
-          });
-          if (washed) return { ok: false, reason: 'ALREADY_WASHED' };
-        }
-        return result;
-      }
+      if (!result.ok) return result;
 
       // 하루 한 번은 (sheep_id, washed_on) 유니크 제약이 막는다
       const { count } = await tx.wash.createMany({
@@ -123,6 +145,33 @@ export class SheepService {
   private transaction<T>(run: (tx: Prisma.TransactionClient) => Promise<T>) {
     return this.prisma.$transaction(run, { isolationLevel: 'ReadCommitted' });
   }
+}
+
+/** 씻길 수 있는지 볼 때 필요한 것. 마지막 인증과 마지막 씻김만 읽는다. */
+export const washFactsSelect = {
+  cleanOn: true,
+  checkins: {
+    orderBy: { doneOn: 'desc' },
+    take: 1,
+    select: { doneOn: true },
+  },
+  washes: {
+    orderBy: { washedOn: 'desc' },
+    take: 1,
+    select: { washedOn: true },
+  },
+} as const satisfies Prisma.SheepSelect;
+
+export function washFacts({
+  cleanOn,
+  checkins: [checkin],
+  washes: [wash],
+}: Prisma.SheepGetPayload<{ select: typeof washFactsSelect }>) {
+  return {
+    cleanOn: fromDbDate(cleanOn),
+    lastCheckinOn: checkin ? fromDbDate(checkin.doneOn) : null,
+    lastWashedOn: wash ? fromDbDate(wash.washedOn) : null,
+  };
 }
 
 async function lockSheep(tx: Prisma.TransactionClient, id: string) {

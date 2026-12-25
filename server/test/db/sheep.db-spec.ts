@@ -86,7 +86,7 @@ describe('씻겨주기', () => {
     expect(await prisma.checkin.count()).toBe(0);
   });
 
-  it('오늘 씻긴 양은 뽀송해졌어도 "오늘은 이미 씻었음"으로 알려준다', async () => {
+  it('씻겨서 뽀송해진 양은 "이미 씻었음"으로 알려준다', async () => {
     const roomId = await createRoom();
     const washerId = await createSheep(roomId, 0);
     const targetId = await createSheep(roomId, 1);
@@ -100,19 +100,43 @@ describe('씻겨주기', () => {
     });
   });
 
-  it('다음 날에는 또 씻길 수 있다', async () => {
+  it('주인이 인증할 때까지 다음 날에도, 다른 친구도 다시 씻길 수 없다', async () => {
     const roomId = await createRoom();
-    const washerId = await createSheep(roomId, 0);
+    const a = await createSheep(roomId, 0);
+    const b = await createSheep(roomId, 0);
     const targetId = await createSheep(roomId, 7);
-    const tomorrow = addDays(today, 1);
+    await service.checkin(targetId, addDays(today, -10));
+    await service.wash({ washerId: a, targetId }, today);
 
-    await service.wash({ washerId, targetId }, today);
-
-    expect(await service.wash({ washerId, targetId }, tomorrow)).toEqual({
-      ok: true,
-      cleanOn: addDays(tomorrow, -2),
-    });
+    for (const [washerId, days] of [
+      [a, 1],
+      [b, 1],
+      [b, 30],
+    ] as const) {
+      expect(
+        await service.wash({ washerId, targetId }, addDays(today, days)),
+      ).toEqual({ ok: false, reason: 'ALREADY_WASHED' });
+    }
+    expect(await cleanOnOf(targetId)).toBe(addDays(today, -4));
+    expect(await prisma.wash.count()).toBe(1);
   });
+
+  it.each([0, 1])(
+    '씻긴 지 %i일 뒤에 주인이 인증하면 다시 더러워졌을 때 씻길 수 있다',
+    async (days) => {
+      const roomId = await createRoom();
+      const washerId = await createSheep(roomId, 0);
+      const targetId = await createSheep(roomId, 7);
+      await service.wash({ washerId, targetId }, today);
+      await service.checkin(targetId, addDays(today, days));
+
+      const later = addDays(today, days + 8);
+      expect(await service.wash({ washerId, targetId }, later)).toEqual({
+        ok: true,
+        cleanOn: addDays(later, -4),
+      });
+    },
+  );
 
   it('거절하면 아무것도 바꾸지 않는다', async () => {
     const roomId = await createRoom();
@@ -142,7 +166,7 @@ describe('씻겨주기', () => {
     const a = await createSheep(roomId, 0);
     const b = await createSheep(roomId, 0);
     for (let i = 0; i < ROUNDS; i++) {
-      // 삐진 양은 한 번 씻겨도 뽀송해지지 않아서 유니크 제약만이 두 번째를 막는다
+      // 삐진 양은 한 번 씻겨도 뽀송해지지 않는다. 씻긴 기록이 두 번째를 막는다
       const targetId = await createSheep(roomId, 7);
       const results = await Promise.all([
         service.wash({ washerId: a, targetId }, today),

@@ -35,6 +35,15 @@ export const joinSchema = z.object(
 );
 export type JoinInput = z.infer<typeof joinSchema>;
 
+/** 보낸 것만 바꾼다 */
+export const updateMeSchema = joinSchema
+  .partial()
+  .refine(
+    ({ nickname, goal }) => nickname !== undefined || goal !== undefined,
+    { error },
+  );
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+
 export const recoverSchema = z.object(
   {
     token: z.string({ error }).max(200, { error }),

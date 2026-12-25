@@ -3,6 +3,7 @@ import {
   joinSchema,
   recoverSchema,
   seenSchema,
+  updateMeSchema,
 } from './rooms.schema.js';
 
 const nickname = (value: unknown) =>
@@ -46,6 +47,16 @@ describe('글자 수', () => {
     expect(nickname('양\n치기').success).toBe(false);
     expect(nickname('a' + '\u0301'.repeat(5000)).success).toBe(false);
   });
+});
+
+it('이름과 목표는 하나만 바꿔도 되지만 둘 다 없으면 안 된다', () => {
+  const parse = (body: unknown) => updateMeSchema.safeParse(body);
+  expect(parse({ nickname: ' 양 ' }).data).toEqual({ nickname: '양' });
+  expect(parse({ goal: ' 운동 ' }).data).toEqual({ goal: '운동' });
+  expect(parse({ nickname: '양', goal: '운동' }).success).toBe(true);
+  expect(parse({}).success).toBe(false);
+  expect(parse({ nickname: '양', goal: '' }).success).toBe(false);
+  expect(parse({ goal: '가'.repeat(8) }).success).toBe(false);
 });
 
 it('무엇이 잘못됐는지 한국어로 알려준다', () => {

@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Req,
   Res,
@@ -27,6 +28,8 @@ import {
   recoverSchema,
   type SeenInput,
   seenSchema,
+  type UpdateMeInput,
+  updateMeSchema,
 } from './rooms.schema.js';
 import { RoomsService } from './rooms.service.js';
 
@@ -104,6 +107,18 @@ export class RoomsController {
     }
     writeMemberCookie(res, code, token);
     return { sheepId: recovered.id };
+  }
+
+  @Patch(':code/me')
+  async updateMe(
+    @Param('code') code: string,
+    @Body({ schema: updateMeSchema }) input: UpdateMeInput,
+    @Req() req: Request,
+  ) {
+    const me = await this.requireMember(req, code);
+    const result = await this.sheep.updateProfile(me.id, input);
+    if (!result.ok) throw new ApiException(result.reason);
+    return { nickname: result.nickname, goal: result.goal };
   }
 
   @Post(':code/me/checkin')

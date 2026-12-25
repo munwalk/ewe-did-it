@@ -49,6 +49,9 @@ const get = (path: string, cookie = '') =>
 const post = (path: string, body: object = {}, cookie = '') =>
   http().post(`/api${path}`).set('Cookie', cookie).send(body);
 
+const patch = (path: string, body: object, cookie = '') =>
+  http().patch(`/api${path}`).set('Cookie', cookie).send(body);
+
 const setCookie = (res: request.Response) =>
   (res.headers['set-cookie'] as unknown as string[] | undefined)?.[0];
 
@@ -117,7 +120,7 @@ describe('방', () => {
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
-  it('내 양과, 양마다 내가 오늘 씻길 수 있는지 알려준다', async () => {
+  it('내 양과, 양마다 내가 지금 씻길 수 있는지 알려준다', async () => {
     const code = await createRoom();
     const [me, dirty, fluffy, washed] = [
       await join(code, '나'),
@@ -127,10 +130,17 @@ describe('방', () => {
     ];
     for (const { id } of [me, dirty, washed]) await neglect(id, 7);
     await post(`/rooms/${code}/sheep/${washed.id}/wash`, {}, fluffy.cookie);
+    // 다음 날에도 주인이 인증하기 전에는 못 씻긴다
+    now = new Date('2027-01-04T03:00:00Z');
+    await neglect(fluffy.id, 0);
 
     const res = await get(`/rooms/${code}`, me.cookie).expect(200);
 
-    expect(res.body.me).toEqual({ sheepId: me.id, checkedInToday: false });
+    expect(res.body.me).toEqual({
+      sheepId: me.id,
+      checkedInToday: false,
+      checkinsUntilShear: 7,
+    });
     expect(
       res.body.sheep.map((s: { nickname: string; canWash: boolean }) => [
         s.nickname,
@@ -322,7 +332,7 @@ describe('인증과 씻겨주기', () => {
     expect(await prisma.checkin.count()).toBe(1);
   });
 
-  it('씻기면 한 단계 깨끗해지고, 같은 날 또 씻길 수 없다', async () => {
+  it('씻기면 한 단계 깨끗해지고, 주인이 인증하기 전에는 또 씻길 수 없다', async () => {
     const code = await createRoom();
     const me = await join(code, '나');
     const friend = await join(code, '친구');
@@ -333,7 +343,7 @@ describe('인증과 씻겨주기', () => {
     expect((await wash().expect(200)).body).toEqual({ state: 'dirty' });
     expect((await wash().expect(409)).body).toEqual({
       code: 'ALREADY_WASHED',
-      message: '오늘은 이미 씻었어요',
+      message: '이미 씻었어요. 이제 주인 차례예요',
     });
   });
 
@@ -354,6 +364,96 @@ describe('인증과 씻겨주기', () => {
         me.cookie,
       ).expect(status);
       expect(res.body.code).toBe(reason);
+    }
+  });
+});
+
+describe('털 깎기까지 남은 횟수', () => {
+  it('인증할 때마다 한 칸씩 줄고, 쉬어도 늘지 않는다', async () => {
+    const code = await createRoom();
+    const me = await join(code, '나');
+    const left = async () => {
+      const { body } = await get(`/rooms/${code}`, me.cookie).expect(200);
+      return body.me.checkinsUntilShear;
+    };
+    const seen = [await left()];
+    // 하루 걸러 인증한다
+    for (let i = 0; i < 7; i++) {
+      now = new Date(Date.parse('2027-01-03T03:00:00Z') + i * 2 * 86_400_000);
+      await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
+      seen.push(await left());
+    }
+    expect(seen).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+  });
+});
+
+describe('이름과 목표 바꾸기', () => {
+  it('바꿔도 오늘 인증, 인증 기록, 털 칸, 상태는 그대로다', async () => {
+    const code = await createRoom();
+    const me = await join(code, '나');
+    await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
+    now = new Date('2027-01-04T03:00:00Z');
+    await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
+    const checkins = await prisma.checkin.findMany();
+    const before = await get(`/rooms/${code}`, me.cookie).expect(200);
+    expect(before.body.me).toMatchObject({
+      checkedInToday: true,
+      checkinsUntilShear: 5,
+    });
+
+    const res = await patch(
+      `/rooms/${code}/me`,
+      { nickname: ' 새이름 ', goal: ' 책 읽기 ' },
+      me.cookie,
+    ).expect(200);
+
+    expect(res.body).toEqual({ nickname: '새이름', goal: '책 읽기' });
+    const after = await get(`/rooms/${code}`, me.cookie).expect(200);
+    expect(after.body).toEqual({
+      ...before.body,
+      sheep: [{ ...before.body.sheep[0], nickname: '새이름', goal: '책 읽기' }],
+    });
+    expect(await prisma.checkin.findMany()).toEqual(checkins);
+  });
+
+  it('하나만 보내면 그것만 바꾼다', async () => {
+    const code = await createRoom();
+    const me = await join(code, '나');
+    const goal = await patch(`/rooms/${code}/me`, { goal: '독서' }, me.cookie);
+    expect(goal.body).toEqual({ nickname: '나', goal: '독서' });
+    const name = await patch(
+      `/rooms/${code}/me`,
+      { nickname: '너' },
+      me.cookie,
+    );
+    expect(name.body).toEqual({ nickname: '너', goal: '독서' });
+  });
+
+  it('같은 방 친구의 이름은 못 쓰고, 지금 내 이름은 그대로 보내도 된다', async () => {
+    const code = await createRoom();
+    const me = await join(code, '나');
+    await join(code, '친구');
+    const res = await patch(
+      `/rooms/${code}/me`,
+      { nickname: '친구', goal: '독서' },
+      me.cookie,
+    ).expect(409);
+    expect(res.body.code).toBe('NICKNAME_TAKEN');
+    const same = await patch(
+      `/rooms/${code}/me`,
+      { nickname: '나', goal: '독서' },
+      me.cookie,
+    ).expect(200);
+    expect(same.body).toEqual({ nickname: '나', goal: '독서' });
+  });
+
+  it('빈 요청이나 긴 목표는 받지 않는다', async () => {
+    const code = await createRoom();
+    const me = await join(code, '나');
+    for (const body of [{}, { goal: '가'.repeat(8) }, { nickname: ' ' }]) {
+      const res = await patch(`/rooms/${code}/me`, body, me.cookie).expect(400);
+      expect(res.body.code).toBe('INVALID_INPUT');
+      expect(res.body.message).toMatch(/[가-힣]/);
     }
   });
 });
@@ -380,6 +480,8 @@ describe('씻김 소식', () => {
 
     // 소식을 보는 사이에 새 소식이 왔다
     now = new Date('2027-01-04T03:00:00Z');
+    await post(`/rooms/${code}/me/checkin`, {}, me.cookie).expect(200);
+    await neglect(me.id, 30);
     await post(`/rooms/${code}/sheep/${me.id}/wash`, {}, friend.cookie).expect(
       200,
     );
@@ -425,6 +527,7 @@ describe('다른 방 쿠키', () => {
       for (const res of [
         await post(`/rooms/${codeB}/me/checkin`, {}, cookie),
         await post(`/rooms/${codeB}/sheep/${b.id}/wash`, {}, cookie),
+        await patch(`/rooms/${codeB}/me`, { goal: '낮잠' }, cookie),
         await get(`/rooms/${codeB}/me/washes`, cookie),
         await post(`/rooms/${codeB}/me/washes/seen`, { ids: [a.id] }, cookie),
       ]) {
