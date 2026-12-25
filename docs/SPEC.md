@@ -2,6 +2,7 @@
 
 규칙, DB, API는 이 문서에 있다. 화면, 손동작, 움직임은 아래 문서를 따른다. 서로 다르면 아래 문서가 맞다.
 - `docs/screens.md` 화면과 자리, `docs/roaming.md` 돌아다니기, `docs/petting.md` 쓰다듬기, `docs/badges.md` 배지
+- `docs/extra.md` 처음, 빈 화면, 문제가 생겼을 때 (`screens.md`보다 우선)
 - `docs/lines.json` 양이 하는 말, `docs/BUILD.md` 만드는 순서
 
 ## 흐름
