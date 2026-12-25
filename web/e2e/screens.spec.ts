@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { seedRoom } from './seed';
+import { addSheep, seedRoom } from './seed';
 
 const SHOTS = 'screenshots';
 
@@ -42,6 +42,9 @@ async function layoutProblems(page: Page) {
           problems.push(`겹침: ${text} / ${other.text}`);
       }
     });
+    const title = document.querySelector('.room-title h1')!;
+    const line = parseFloat(getComputedStyle(title).lineHeight);
+    if (box(title).height > line * 1.5) problems.push('방 이름이 두 줄');
     window.scrollTo(0, 0);
     return problems;
   });
@@ -58,7 +61,7 @@ for (const [width, height] of [
     await page.screenshot({ path: `${SHOTS}/home-${width}.png` });
   });
 
-  for (const count of [1, 5, 10]) {
+  for (const count of [1, 2, 3, 5, 10]) {
     for (const long of [false, true]) {
       const name = `meadow-${width}-${count}${long ? '-long' : ''}`;
       test(name, async ({ page }) => {
@@ -103,4 +106,45 @@ test('PC에서는 가운데에 폰 너비로 보인다', async ({ page }) => {
   expect([scene.x, scene.width]).toEqual([525, 390]);
   expect([actions.x, actions.width]).toEqual([525, 390]);
   await page.screenshot({ path: `${SHOTS}/pc.png` });
+});
+
+test('배치가 바뀌면 순간이동하지 않고 옮겨간다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { code } = await seedRoom(5);
+  await page.goto(`/r/${code}`);
+  await expect(page.locator('.tag')).toHaveCount(5);
+  await ready(page);
+
+  const first = page.locator('.flock li').first().locator('img');
+  const left = async () => (await first.boundingBox())!.x;
+  const before = await left();
+  await addSheep(code);
+  // 화면이 매번 그려질 때의 위치를 모은다
+  const path = await first.evaluate(async (image) => {
+    const places: number[] = [];
+    document.dispatchEvent(new Event('visibilitychange'));
+    const end = performance.now() + 2500;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      places.push(image.getBoundingClientRect().x);
+    }
+    return places;
+  });
+  await expect(page.locator('.tag')).toHaveCount(6);
+  const after = await left();
+  expect(Math.abs(after - before)).toBeGreaterThan(3);
+  const between = path.filter(
+    (x) =>
+      Math.min(before, after) + 0.5 < x && x < Math.max(before, after) - 0.5,
+  );
+  expect(new Set(between).size).toBeGreaterThan(5);
+});
+
+test('움직임 줄이기를 켜면 바로 옮긴다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { code } = await seedRoom(1);
+  await page.goto(`/r/${code}`);
+  await expect(page.locator('.tag')).toHaveCount(1);
+  for (const selector of ['.sheep', '.tag'])
+    await expect(page.locator(selector)).toHaveCSS('transition-duration', '0s');
 });

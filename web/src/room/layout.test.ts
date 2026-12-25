@@ -1,14 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { flockSummary, placeSheep, type SheepInfo } from './layout';
+import { flockSummary, placeSheep, type SheepInfo, slotsFor } from './layout';
 
 const info = JSON.parse(
   readFileSync('public/sheep/sheep.json', 'utf8'),
 ) as SheepInfo;
 
+it.each([
+  [1, 'upTo1'],
+  [2, 'upTo2'],
+  [3, 'upTo3'],
+  [4, 'upTo5'],
+  [5, 'upTo5'],
+  [6, 'upTo10'],
+  [10, 'upTo10'],
+])('%i마리면 %s 자리를 쓴다', (count, key) => {
+  expect(slotsFor(info, count)).toBe(info.slots[key]);
+  expect(info.slots[key].length).toBeGreaterThanOrEqual(count);
+});
+
 it('양의 발이 자리의 x, y에 온다', () => {
-  for (const count of [1, 5, 6, 10]) {
-    const slots = count <= 5 ? info.slots.upTo5 : info.slots.upTo10;
+  for (const count of [1, 2, 3, 4, 5, 6, 10]) {
+    const slots = slotsFor(info, count);
     for (let i = 0; i < count; i++) {
       const { left, top, width } = placeSheep(info, i, count);
       const { x, y, size } = slots[i];

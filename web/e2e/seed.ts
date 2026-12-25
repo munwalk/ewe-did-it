@@ -51,3 +51,20 @@ export async function seedRoom(count: number, long = false) {
   }
   return { code, token };
 }
+
+/** 방에 양을 한 마리 더 넣는다. */
+export async function addSheep(code: string) {
+  const db = new Client({ connectionString: TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO sheep (room_id, nickname, goal, token_hash, clean_on, created_at)
+       SELECT id, '새양', '운동', $2, (now() AT TIME ZONE 'Asia/Seoul')::date,
+         now() + interval '1 minute'
+       FROM rooms WHERE code = $1`,
+      [code, randomBytes(32).toString('hex')],
+    );
+  } finally {
+    await db.end();
+  }
+}

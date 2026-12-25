@@ -30,8 +30,6 @@ input {
 h1,
 h2 {
   margin: 0;
-  font-family: 'Gasoek One', 'IBM Plex Sans KR', sans-serif;
-  font-weight: 400;
 }
 
 h1 {
@@ -107,6 +105,8 @@ a {
 }
 
 .home-title h1 {
+  font-family: 'Gasoek One', 'IBM Plex Sans KR', sans-serif;
+  font-weight: 400;
   font-size: 66px;
   line-height: 1.1;
 }
@@ -121,7 +121,8 @@ a {
 }
 
 .room-title h1 {
-  font-size: 30px;
+  /* 가장 긴 이름(15자)도 한 줄에 들어간다 */
+  font-size: min(26px, 6.6vw);
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -167,6 +168,22 @@ a {
 .sheep {
   position: absolute;
   aspect-ratio: 1;
+}
+
+/* 양이 늘어 배치가 바뀌면 새 자리로 옮겨간다 */
+.sheep,
+.tag {
+  transition:
+    left 0.8s ease-in-out,
+    top 0.8s ease-in-out,
+    width 0.8s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheep,
+  .tag {
+    transition: none;
+  }
 }
 
 /* 이름표는 어느 양에도 가리지 않게 모든 양보다 위에 둔다 */
@@ -258,8 +275,8 @@ a {
 }
 
 .actions .button:disabled {
-  background: #d9cfae;
-  color: var(--ink);
+  background: #f5cb57;
+  color: #2a1712;
 }
 
 .notice:not(:empty),
@@ -299,9 +316,7 @@ a {
 .sheet h2 {
   margin-bottom: 12px;
   color: var(--button);
-  font-family: inherit;
   font-size: 22px;
-  font-weight: 700;
 }
 
 .sheet .button:not(.primary) {

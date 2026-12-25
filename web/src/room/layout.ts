@@ -10,15 +10,24 @@ interface Slot {
 export interface SheepInfo {
   states: Record<SheepState, { label: string; src: string }>;
   footAnchor: { x: number; y: number };
-  slots: { upTo5: Slot[]; upTo10: Slot[] };
+  /** 'upTo5'는 5마리까지 쓰는 자리다 */
+  slots: Record<string, Slot[]>;
 }
 
 /** meadow.webp의 크기 */
 const MEADOW_RATIO = 1170 / 2532;
 
+/** 이 마릿수가 들어가는 가장 작은 배치를 고른다. */
+export function slotsFor(info: SheepInfo, count: number): Slot[] {
+  const fitting = Object.values(info.slots)
+    .filter((slots) => slots.length >= count)
+    .sort((a, b) => a.length - b.length);
+  return fitting[0];
+}
+
 /** index는 입장한 순서다. 값은 모두 배경 대비 %이고 foot은 양의 발 위치다. */
 export function placeSheep(info: SheepInfo, index: number, count: number) {
-  const { x, y, size } = info.slots[count <= 5 ? 'upTo5' : 'upTo10'][index];
+  const { x, y, size } = slotsFor(info, count)[index];
   const { footAnchor } = info;
   return {
     left: x - (size * footAnchor.x) / 100,

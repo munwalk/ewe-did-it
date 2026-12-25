@@ -26,13 +26,15 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npx prisma migrate deploy && npm run build && node dist/main',
+      // 켜 둔 개발 서버와 부딪히지 않게 빌드 폴더를 따로 쓴다
+      command:
+        'npx prisma migrate deploy && npx tsc -p tsconfig.build.json --incremental false --outDir dist-e2e && node dist-e2e/main',
       cwd: '../server',
       env: { DATABASE_URL: TEST_DATABASE_URL, PORT: String(API_PORT) },
       port: API_PORT,
     },
     {
-      command: `npx vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
+      command: `npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
       env: { API_URL: `http://127.0.0.1:${API_PORT}` },
       port: WEB_PORT,
     },

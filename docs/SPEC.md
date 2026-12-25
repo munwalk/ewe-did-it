@@ -150,7 +150,8 @@ IP마다 센다. 넘으면 `TOO_MANY_REQUESTS`
 
 ### 들판에 양 놓기
 - 배경은 `web/public/meadow.webp`
-- `web/public/sheep/sheep.json`의 `slots`를 쓴다. 1~5마리는 `upTo5`, 6~10마리는 `upTo10`
+- `web/public/sheep/sheep.json`의 `slots`를 쓴다. 마릿수에 맞춰 `upTo1`, `upTo2`, `upTo3`, `upTo5`(4~5마리), `upTo10`(6~10마리)을 쓴다
+- 자리는 입장한 순서로 정한다. 양이 늘어 배치가 바뀌면 새 자리로 부드럽게 옮겨간다
 - `x`, `y`는 양의 발 위치(배경 대비 %), `size`는 양 이미지의 너비(배경 너비 대비 %)
 - 양 이미지 안에서 발의 위치는 `footAnchor`(이미지 대비 %)
 - 배경을 자르지 않고 비율을 유지해야 위치가 맞는다
@@ -175,7 +176,7 @@ IP마다 센다. 넘으면 `TOO_MANY_REQUESTS`
 - `docs/design/02`는 예전 시안이다. 양 배치는 `06`, `04`와 `slots`를 따른다
 - `docs/design/03`은 뽀송까지 한 번에 가는 시안이다. 실제로는 한 단계만 깨끗해진다
 - 색: 버튼 #8C2F24, 글자 #1B270B, 씻기기 화면 #24508C
-- 글꼴(Google Fonts): 제목 Gasoek One, 본문 IBM Plex Sans KR, 이름표 Gaegu
+- 글꼴(Google Fonts): 첫 화면 제목만 Gasoek One, 방 이름과 본문은 IBM Plex Sans KR, 이름표 Gaegu
 
 ## 안 만드는 것
 회원가입, 사진 인증, 푸시 알림, 랜덤 방, 랭킹.
