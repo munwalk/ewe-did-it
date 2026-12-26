@@ -832,6 +832,11 @@ h1 {
   right: 76px;
 }
 
+/* 앨범은 사진 버튼 왼쪽 */
+.round-button.third {
+  right: 134px;
+}
+
 .icon {
   display: block;
   width: 24px;
@@ -1596,6 +1601,199 @@ form .recovery {
   min-height: 27px;
   font-size: 16px;
   font-weight: 700;
+}
+
+/* ---------- 앨범 ---------- */
+
+.album {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #8b2e25;
+  color: #fffdf6;
+}
+
+.album[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 화면 왼쪽을 누르면 이전, 오른쪽을 누르면 다음 */
+.album-side {
+  position: absolute;
+  inset: 0 50% 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.album-side.next {
+  inset: 0 0 0 50%;
+}
+
+.album-side[aria-disabled='true'] {
+  cursor: default;
+}
+
+.album-side:focus-visible {
+  /* 테두리가 글자를 가로지르지 않게 화면 가장자리에만 띠를 보인다 */
+  outline: none;
+  box-shadow: inset 6px 0 var(--yellow);
+}
+
+.album-side.next:focus-visible {
+  box-shadow: inset -6px 0 var(--yellow);
+}
+
+.album header {
+  width: min(100%, 480px);
+  padding: calc(20px + env(safe-area-inset-top)) 20px 0;
+  text-align: right;
+  pointer-events: none;
+}
+
+.album header button {
+  position: relative;
+  margin-top: 12px;
+  pointer-events: auto;
+}
+
+.album-steps {
+  display: flex;
+  gap: 5px;
+  min-height: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album-steps li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 253 246 / 30%);
+}
+
+.album-steps li[data-on='true'] {
+  background: #fffdf6;
+}
+
+.album-loading {
+  margin: auto;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.album-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 480px);
+  min-height: 0;
+  padding: 2dvh 20px 20px;
+  text-align: center;
+  /* 글과 양을 눌러도 뒤의 버튼이 눌린다 */
+  pointer-events: none;
+  animation: page 0.25s ease-out;
+}
+
+@keyframes page {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.album-page h2,
+.album-big {
+  font-family: 'Gasoek One', 'IBM Plex Sans KR', sans-serif;
+  font-weight: 400;
+}
+
+.album-page h2 {
+  font-size: 28px;
+}
+
+.album-big {
+  color: var(--yellow);
+  font-size: 92px;
+  line-height: 1.25;
+}
+
+/* 긴 이름도 한 줄에 들어가게 줄인다 */
+.album-big[data-long='true'] {
+  font-size: min(38px, 9vw);
+  line-height: 2;
+}
+
+.album-big + p {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.album-flock {
+  /* 짧은 화면에서는 양도 작아진다 */
+  --size: min(300px, 46dvh);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  flex: 1;
+  min-height: 0;
+}
+
+.album-flock[data-count='2'],
+.album-flock[data-count='3'],
+.album-flock[data-count='4'] {
+  --size: min(180px, 46vw, 25dvh);
+}
+
+.album-flock[data-count='5'] {
+  --size: min(160px, 32vw, 24dvh);
+}
+
+.album-flock li {
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  margin: 0 -8px;
+}
+
+.album-knits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 76px);
+  gap: 12px;
+  align-content: center;
+  justify-content: center;
+  flex: 1;
+  width: min(100%, 360px);
+  min-height: 0;
+}
+
+.album-knits li {
+  aspect-ratio: 1;
+  background-size: 100% 100%;
+}
+
+.album-page .photo {
+  --photo: min(100vw - 72px, 330px, (100dvh - 290px) * 0.8);
+  margin-top: 20px;
+  pointer-events: auto;
+}
+
+.album-page .button {
+  flex: none;
+  width: min(100%, 330px);
+  pointer-events: auto;
 }
 
 /* ---------- 단체사진 ---------- */

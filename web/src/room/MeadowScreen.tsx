@@ -24,10 +24,12 @@ import { Meadow } from '../meadow/Meadow';
 import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
+import { isAlbumNew, markAlbumOpened } from '../records/album';
+import { AlbumScreen } from '../records/AlbumScreen';
 import { RecordSheet, type RecordTab } from '../records/RecordSheet';
 import { isNewMatching } from '../sheep/sprites';
 import { PhotoPopup } from '../photo/PhotoPopup';
-import { CameraIcon, GearIcon } from '../ui/icons';
+import { AlbumIcon, CameraIcon, GearIcon } from '../ui/icons';
 import { counted, who } from '../ui/korean';
 import { isTrouble, reasonOf } from '../ui/reason';
 import { ShareButton } from '../ui/ShareButton';
@@ -289,7 +291,10 @@ export function MeadowScreen(props: MeadowScreenProps) {
     ),
   );
 
-  const idle = !covered && !sheet && !checkingIn && !cheering;
+  /** 보고 있는 앨범의 해 */
+  const [album, setAlbum] = useState<number>();
+  const idle =
+    !covered && !sheet && album === undefined && !checkingIn && !cheering;
   const allDone = me !== null && isTogether(countToday(view.sheep));
   const { partying, again } = useParty(code, stage, view.today, allDone, idle);
 
@@ -321,12 +326,30 @@ export function MeadowScreen(props: MeadowScreenProps) {
     idle && !partying && !undoable && !undoing,
   );
 
+  const year = me?.album ?? null;
+  const openAlbum =
+    year === null
+      ? undefined
+      : () => {
+          markAlbumOpened(code, year);
+          setSheet(undefined);
+          setAlbum(year);
+        };
+
   const things: ThingMenu = {};
   const menu: MenuItem[] = [];
   const add = (kind: ThingKind, label: string, item: MenuItem) => {
     things[kind] = { label, onOpen: item.onOpen };
     menu.push(item);
   };
+  if (openAlbum) {
+    menu.push({
+      name: `${year} 앨범`,
+      note: '올해 우리 양떼 돌아보기',
+      icon: <AlbumIcon />,
+      onOpen: openAlbum,
+    });
+  }
   if (me) {
     add('cottage', '뜨개방', {
       name: '뜨개방',
@@ -402,6 +425,8 @@ export function MeadowScreen(props: MeadowScreenProps) {
         onSettings={openSettings}
         onPhoto={openPhoto}
         hasNews={me !== null && me.unseenNews > 0}
+        onAlbum={openAlbum}
+        newAlbum={isAlbumNew(code, year)}
       />
       <div className="actions">
         <p className="notice" role="status">
@@ -464,6 +489,15 @@ export function MeadowScreen(props: MeadowScreenProps) {
         />
       )}
       {sheet === 'photo' && <PhotoPopup view={view} onClose={closeSheet} />}
+      {album !== undefined && mySheep && (
+        <AlbumScreen
+          code={code}
+          year={album}
+          view={view}
+          info={info}
+          onClose={() => setAlbum(undefined)}
+        />
+      )}
       {sheet === 'rest' && restFriend && (
         <RestSheet
           nickname={restFriend.nickname}
@@ -485,7 +519,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
           onClose={closeSheet}
         />
       )}
-      {medals && !covered && !sheet && (
+      {medals && !covered && !sheet && album === undefined && (
         <MedalPopup
           medals={medals}
           opened={

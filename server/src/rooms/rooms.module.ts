@@ -7,6 +7,7 @@ import { Dice } from '../common/dice.js';
 import { BadgesService } from '../badges/badges.service.js';
 import { KnitsService } from '../knits/knits.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { AlbumService } from '../records/album.service.js';
 import { StampsService } from '../records/stamps.service.js';
 import { SheepModule } from '../sheep/sheep.module.js';
 import { MeController } from './me.controller.js';
@@ -26,6 +27,7 @@ import { RoomsService } from './rooms.service.js';
   ],
   controllers: [RoomsController, MeController, MyRoomsController],
   providers: [
+    AlbumService,
     Clock,
     Dice,
     BadgesService,

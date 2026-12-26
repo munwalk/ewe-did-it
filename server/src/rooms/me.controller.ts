@@ -18,6 +18,7 @@ import { BadgesService } from '../badges/badges.service.js';
 import { ApiException, type ApiErrorCode } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { KnitsService } from '../knits/knits.service.js';
+import { AlbumService } from '../records/album.service.js';
 import { StampsService } from '../records/stamps.service.js';
 import { todayInSeoul } from '../sheep/seoul-date.js';
 import { getSheepLook } from '../sheep/sheep-state.js';
@@ -66,6 +67,7 @@ export class MeController {
     private readonly knits: KnitsService,
     private readonly badges: BadgesService,
     private readonly stamps: StampsService,
+    private readonly album: AlbumService,
     private readonly clock: Clock,
   ) {}
 
@@ -253,6 +255,17 @@ export class MeController {
     // 같은 이름을 두 번 보내면 글자가 아니라 목록이 온다
     const asked = typeof month === 'string' ? month : '';
     return this.stamps.list(me.id, asked, this.clock.today());
+  }
+
+  @Get('album')
+  async viewAlbum(
+    @Param('code') code: string,
+    @Query('year') year: unknown,
+    @Req() req: Request,
+  ) {
+    const me = await this.me(req, code);
+    // 숫자가 아니면 어느 해와도 같지 않아서 없는 앨범이 된다
+    return this.album.view(me, Number(year), this.clock.today());
   }
 
   @Post('plays')

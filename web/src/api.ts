@@ -68,6 +68,8 @@ export interface Me {
   firstMedals: boolean;
   /** 이번 달에 인증한 횟수 */
   monthStamps: number;
+  /** 지금 볼 수 있는 앨범의 해 */
+  album: number | null;
   /** 방을 안 연 지 7일이 넘어서 쉬게 할 수 있는 친구 */
   awayFriends: { sheepId: string; days: number }[];
 }
@@ -78,6 +80,19 @@ export interface Stamps {
   /** 내가 들어온 달. 그 전은 볼 수 없다 */
   firstMonth: string;
   days: number[];
+}
+
+/** 한 해 동안 내가 한 것 */
+export interface Album {
+  year: number;
+  checkins: number;
+  /** 인증을 가장 많이 한 달. 1~12 */
+  bestMonth: number;
+  /** 나를 가장 많이 씻겨준 친구. 없거나 방에 없으면 null */
+  washer: { sheepId: string; nickname: string; count: number } | null;
+  /** items는 최근에 뜬 것 몇 벌만 온다 */
+  knits: { total: number; gifted: number; items: Item[] };
+  togetherDays: number;
 }
 
 export type BadgeKey =
@@ -273,6 +288,9 @@ export const api = {
 
   stamps: (code: string, month: string) =>
     request<Stamps>('GET', `${room(code)}/me/stamps?month=${month}`),
+
+  album: (code: string, year: number) =>
+    request<Album>('GET', `${room(code)}/me/album?year=${year}`),
 
   /** 축하를 본 메달. 배지마다 본 단계를 보낸다 */
   markMedalsSeen: (code: string, tiers: Partial<Record<BadgeKey, number>>) =>

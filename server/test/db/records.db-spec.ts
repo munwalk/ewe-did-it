@@ -75,3 +75,99 @@ describe('도장 달력', () => {
     expect(await count()).toBe(0);
   });
 });
+
+describe('앨범', () => {
+  /** 2027년에 나와 친구가 날마다 인증했다. 지금은 12월 20일 */
+  async function setUp(days = 11) {
+    setNow('2027-01-03T03:00:00Z');
+    const code = await createRoom();
+    const me = await join(code, '나');
+    const friend = await join(code, '친구');
+    const dates = Array.from(
+      { length: days },
+      (_, i) => `2027-09-${String(i + 1).padStart(2, '0')}`,
+    );
+    await checkedInOn(me.id, ...dates);
+    // 하루는 나만 했다
+    await checkedInOn(friend.id, ...dates.slice(1));
+    setNow('2027-12-19T15:00:00Z');
+    const album = (year: string | number, cookie = me.cookie) =>
+      get(`/rooms/${code}/me/album?year=${year}`, cookie);
+    const seen = async () =>
+      (await get(`/rooms/${code}`, me.cookie)).body.me.album;
+    return { code, me, friend, album, seen };
+  }
+
+  it('한 번에 다 준다', async () => {
+    const { code, me, friend, album, seen } = await setUp();
+    await prisma.wash.createMany({
+      data: ['2027-03-01', '2027-03-02', '2026-12-31'].map((date) => ({
+        sheepId: me.id,
+        washerId: friend.id,
+        washedOn: toDbDate(date),
+      })),
+    });
+    await prisma.knit.createMany({
+      data: [
+        { createdAt: new Date('2027-05-01T00:00:00Z') },
+        {
+          ownerId: friend.id,
+          createdAt: new Date('2027-06-01T00:00:00Z'),
+          giftedAt: new Date('2027-06-01T00:00:00Z'),
+        },
+        // 한국 시각으로 앞뒤 해에 뜬 옷
+        { createdAt: new Date('2026-12-31T14:59:59Z') },
+        { createdAt: new Date('2027-12-31T15:00:00Z') },
+      ].map((more) => ({
+        makerId: me.id,
+        ownerId: me.id,
+        kind: 'hat' as const,
+        color: 'navy' as const,
+        ...more,
+      })),
+    });
+    expect(await seen()).toBe(2027);
+    const item = { kind: 'hat', color: 'navy', pattern: null, accent: null };
+    expect((await album(2027).expect(200)).body).toEqual({
+      year: 2027,
+      checkins: 11,
+      bestMonth: 9,
+      washer: { sheepId: friend.id, nickname: '친구', count: 2 },
+      knits: { total: 2, gifted: 1, items: [item, item] },
+      togetherDays: 10,
+    });
+
+    // 씻겨준 친구가 방에서 나가면 그 장이 빠진다
+    await del(`/rooms/${code}/me`, friend.cookie).expect(204);
+    const { body } = await album(2027).expect(200);
+    expect(body.washer).toBeNull();
+    expect(body.togetherDays).toBe(10);
+  });
+
+  it('때가 아니거나 다른 해면 404다. 1월에는 지난해 앨범이다', async () => {
+    const { album, seen } = await setUp();
+    const none = async (year: string | number) => {
+      const { body } = await album(year).expect(404);
+      expect(body.code).toBe('NO_ALBUM');
+    };
+    await none(2026);
+    await none(2028);
+    await none('올해');
+    await album(2027, '').expect(401);
+    setNow('2027-12-19T14:59:59Z');
+    expect(await seen()).toBeNull();
+    await none(2027);
+    setNow('2028-01-31T14:59:59Z');
+    expect(await seen()).toBe(2027);
+    await album(2027).expect(200);
+    setNow('2028-01-31T15:00:00Z');
+    expect(await seen()).toBeNull();
+    await none(2027);
+  });
+
+  it('인증이 10번이면 앨범이 없다', async () => {
+    const { album, seen } = await setUp(10);
+    expect(await seen()).toBeNull();
+    await album(2027).expect(404);
+  });
+});

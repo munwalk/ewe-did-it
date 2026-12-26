@@ -24,6 +24,7 @@ const API_ERRORS = {
   NOT_ENOUGH_WOOL: [409, '양털이 모자라요'],
   COLOR_LOCKED: [409, '아직 안 열린 색이에요'],
   KNIT_NOT_FOUND: [404, '내 옷장에 없는 옷이에요'],
+  NO_ALBUM: [404, '아직 앨범을 볼 수 없어요'],
   CANNOT_GIFT: [409, '선물 받은 옷은 다시 줄 수 없어요'],
   TOO_MANY_REQUESTS: [429, '너무 빨라요. 조금 쉬었다 해 주세요'],
   SERVER_ERROR: [500, '앗, 뭔가 엉켰어요. 잠시 뒤에 다시 해 주세요'],

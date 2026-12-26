@@ -17,6 +17,12 @@ export function who(name: string): string {
   return `${name}${batchim === null ? '님이' : batchim ? '이가' : '가'}`;
 }
 
+/** 이름 뒤에 붙는 "은/는". 지은이는, 민수는, Tom님은 */
+export function topic(name: string): string {
+  const batchim = hasBatchim(name);
+  return `${name}${batchim === null ? '님은' : batchim ? '이는' : '는'}`;
+}
+
 /** 물건 뒤에 붙는 "을/를" */
 export const object = (word: string) =>
   `${word}${hasBatchim(word) ? '을' : '를'}`;
