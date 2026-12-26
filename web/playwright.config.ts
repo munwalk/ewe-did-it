@@ -15,7 +15,7 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
   fullyParallel: true,
-  workers: 4,
+  workers: 2,
   reporter: 'list',
   use: {
     baseURL: `http://127.0.0.1:${WEB_PORT}`,
