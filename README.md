@@ -4,6 +4,8 @@
 
 <br>
 
+https://github.com/user-attachments/assets/adb64b32-a5bc-4358-af34-17d09053bda5
+
 **친구들과 새해 목표를 하나씩 걸고, 안 지키면 내 양만 꼬질꼬질해짐.**
 
 [**양 키우러 가기**](https://ewe-did-it.onrender.com) · [소개 영상](docs/readme/intro.mp4) · [기획서](docs/SPEC.md)
