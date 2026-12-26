@@ -4,6 +4,7 @@ import { Flock } from './flock';
 import { isDirty, type Layout, type Place, UNIT } from './geometry';
 import { type DropThing, Hand, type Point } from './hand';
 import { afterBath, ANSWER, Lines, rubLine, WASHED } from './lines';
+import { isSleepy, isUpLate, SLEEP_TALK, WAKE_TALK } from './sleep';
 
 export type Move = 'hop' | 'hum' | 'puff';
 
@@ -22,6 +23,7 @@ export interface StageInput {
   layout: Layout;
   /** 움직임 줄이기 */
   calm: boolean;
+  night?: boolean;
 }
 
 /** 양을 욕조나 집에 데려갔을 때 */
@@ -32,6 +34,8 @@ export type Played = (kind: Play) => void;
 
 const HELD_BEFORE = 'ewe:held';
 const MAX_BITS = 12;
+/** 깨운 양은 손을 떼고 이만큼 지나면 다시 잔다 */
+const AWAKE_MS = 5000;
 
 function heldBefore() {
   try {
@@ -61,6 +65,14 @@ export class Stage {
   private arrivals: (() => void)[] = [];
   /** 걸어 들어오는 중인 새 양 */
   private readonly newcomers = new Set<string>();
+  /** 잠깐 깨어 있는 양이 다시 잠들 때(ms) */
+  private readonly awakeUntil = new Map<string, number>();
+  /** 들거나 문지르고 있는 양 */
+  private readonly touched = new Set<string>();
+  /** "모여!"로 불러서 모두 일어나 있다 */
+  private called = false;
+  private wakes = 0;
+  private dreams = 0;
   private bring: Bring = () => {};
   private played: Played = () => {};
 
@@ -70,9 +82,11 @@ export class Stage {
     this.hand = new Hand(this.flock, {
       onChange: changed,
       onPet: (id, long) =>
-        this.withSheep(id, ({ state }, mine) =>
-          this.say(id, rubLine(mine, state, long), 2200),
-        ),
+        this.withSheep(id, ({ state }, mine) => {
+          const slept = this.wake(id);
+          this.touched.add(id);
+          if (!slept) this.say(id, rubLine(mine, state, long), 2200);
+        }),
       onPetted: () => this.played('pet'),
       onRub: (id, at) => this.rubbed(id, at),
       onHold: (id) => this.lifted(id),
@@ -81,6 +95,10 @@ export class Stage {
           this.say(id, this.lines.next(mine, 'shake', state), 1300);
           if (!mine) this.played('shake');
         }),
+      onRelease: (id) => {
+        this.touched.delete(id);
+        this.keepAwake(id, AWAKE_MS);
+      },
       onLand: (id) =>
         this.withSheep(id, ({ state }, mine) => {
           this.move(id, 'hop');
@@ -120,11 +138,69 @@ export class Stage {
         ? input.sheep.filter(({ id }) => !this.flock.find(id))
         : [];
     this.input = input;
-    this.flock.sync(input.sheep, input.slots, input.layout, input.calm);
+    const night = input.night ?? false;
+    this.flock.sync(
+      input.sheep.map((one) => ({
+        id: one.id,
+        state: one.state,
+        sleepy: isSleepy(one, night),
+      })),
+      input.slots,
+      input.layout,
+      input.calm,
+    );
     for (const { id } of fresh) {
       this.newcomers.add(id);
       if (input.calm) this.arrived(id);
     }
+  }
+
+  /** 밤에 제자리에서 자고 있다 */
+  isAsleep(id: string): boolean {
+    const actor = this.flock.find(id);
+    return (
+      actor !== undefined &&
+      this.wantsSleep(id) &&
+      !actor.busy &&
+      actor.pose.type === 'stand' &&
+      actor.path.ms === 0
+    );
+  }
+
+  private wantsSleep(id: string) {
+    return (
+      this.flock.find(id)?.sleepy === true &&
+      !this.called &&
+      !this.touched.has(id) &&
+      (this.awakeUntil.get(id) ?? 0) <= Date.now()
+    );
+  }
+
+  private keepAwake(id: string, ms: number) {
+    const until = Math.max(this.awakeUntil.get(id) ?? 0, Date.now() + ms);
+    this.awakeUntil.set(id, until);
+    this.after(ms, () => this.changed());
+  }
+
+  /** 자던 양이면 깨우고 잠투정을 한다. 자고 있었는지 돌려준다 */
+  private wake(id: string): boolean {
+    const slept = this.wantsSleep(id);
+    this.keepAwake(id, AWAKE_MS);
+    if (slept) this.say(id, WAKE_TALK[this.wakes++ % WAKE_TALK.length], 1800);
+    return slept;
+  }
+
+  private talkInSleep() {
+    this.after(8000 + Math.random() * 10_000, () => {
+      const quiet = this.flock.actors.filter(
+        ({ id }) => this.isAsleep(id) && !this.says.has(id),
+      );
+      const one = quiet[Math.floor(Math.random() * quiet.length)];
+      if (one) {
+        this.show(one.id, SLEEP_TALK[++this.dreams % SLEEP_TALK.length], 1800);
+      }
+      this.talkInSleep();
+    });
   }
 
   /** 모였을 때 양마다 설 자리 */
@@ -159,6 +235,7 @@ export class Stage {
     this.after(alone() ? 8000 : 4200, () => {
       if (this.flock.mode === 'line' && !this.hand.held) this.flock.play();
     });
+    this.talkInSleep();
     // 걷는 동안에도 앞뒤 순서를 맞춘다
     this.ticker = setInterval(() => {
       if (this.flock.actors.some((actor) => actor.path.ms > 0)) this.changed();
@@ -166,6 +243,9 @@ export class Stage {
   }
 
   leave() {
+    this.called = false;
+    this.awakeUntil.clear();
+    this.touched.clear();
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
     clearInterval(this.ticker);
@@ -181,9 +261,12 @@ export class Stage {
   /** 놀아! / 모여! */
   toggle() {
     if (this.flock.mode === 'line') {
+      this.called = false;
+      this.awakeUntil.clear();
       this.flock.play();
       return;
     }
+    this.called = true;
     this.flock.gather();
     this.flock.actors.forEach(({ id, state, busy }, i) => {
       if (busy) return;
@@ -200,7 +283,9 @@ export class Stage {
 
   tap(id: string) {
     this.withSheep(id, (sheep, mine) => {
+      const slept = this.wake(id);
       this.move(id, sheep.state === 'sulky' ? 'hum' : 'hop');
+      if (slept) return;
       this.say(
         id,
         this.alreadyWashed(sheep)
@@ -210,6 +295,7 @@ export class Stage {
               'tap',
               sheep.state,
               isMatching(sheep.wearing),
+              isUpLate(sheep, this.input?.night ?? false),
             ),
       );
     });
@@ -238,6 +324,7 @@ export class Stage {
     if (this.flock.mode === 'line' || this.input?.calm || !me) {
       return Promise.resolve();
     }
+    this.called = true;
     this.flock.gather();
     if (me.state === 'sulky' || me.busy) return Promise.resolve();
     return new Promise((resolve) => {
@@ -251,6 +338,9 @@ export class Stage {
   cheer() {
     const me = this.input?.myId;
     if (!me) return;
+    // 밤이면 폴짝 뛴 다음 모두 다시 잔다
+    this.called = false;
+    for (const { id } of this.flock.actors) this.keepAwake(id, 2200);
     this.move(me, 'puff');
     this.say(me, '오늘은 끝!', 2000);
     this.hopFriends();
@@ -271,6 +361,7 @@ export class Stage {
   takeBack() {
     const me = this.input?.myId;
     if (!me) return;
+    this.called = false;
     this.move(me, 'hop');
     this.say(me, '앗, 아직이야?', 1600);
   }
@@ -320,7 +411,13 @@ export class Stage {
     });
   }
 
+  /** 자던 양도 말하는 동안에는 깨어 있다 */
   say(id: string, text: string, ms = 1500) {
+    this.keepAwake(id, ms);
+    this.show(id, text, ms);
+  }
+
+  private show(id: string, text: string, ms: number) {
     const said = ++this.count;
     this.says.set(id, { text, id: said });
     this.changed();
@@ -333,6 +430,7 @@ export class Stage {
 
   move(id: string, move: Move) {
     if (this.input?.calm) return;
+    this.keepAwake(id, 900);
     this.moves.set(id, { move, id: ++this.count });
     this.changed();
   }
@@ -369,15 +467,18 @@ export class Stage {
     } catch {
       // 저장이 막힌 브라우저에서는 다음에 또 알려준다
     }
-    this.withSheep(id, (sheep, mine) =>
+    this.withSheep(id, (sheep, mine) => {
+      const slept = this.wake(id);
+      this.touched.add(id);
+      if (slept) return;
       this.say(
         id,
         this.alreadyWashed(sheep)
           ? WASHED
           : this.lines.next(mine, 'held', sheep.state),
         1600,
-      ),
-    );
+      );
+    });
   }
 
   /** 더러운데 주인이 올 때까지 또 씻길 수 없는 친구 양 */

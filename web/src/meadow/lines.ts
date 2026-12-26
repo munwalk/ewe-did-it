@@ -1,5 +1,6 @@
 import type { SheepState } from '../api';
 import lines from './lines.json';
+import { LATE_TALK } from './sleep';
 
 type Mood = 'clean' | 'dirty' | 'sulky';
 
@@ -39,6 +40,8 @@ export class Lines {
     when: 'tap' | 'held' | 'shake' | 'down',
     state: SheepState,
     matching = false,
+    /** 밤인데 오늘 할 일을 안 했다 */
+    late = false,
   ) {
     const said = lines[mine ? 'me' : 'fr'];
     const choices =
@@ -47,10 +50,11 @@ export class Lines {
         : when === 'tap'
           ? said.tap[state]
           : said[when][moodOf(state)];
-    const all =
-      matching && when === 'tap' && moodOf(state) === 'clean'
-        ? [...choices, MATCHING]
-        : choices;
+    const all = [...choices];
+    if (when === 'tap') {
+      if (late) all.push(...LATE_TALK);
+      if (matching && moodOf(state) === 'clean') all.push(MATCHING);
+    }
     const turn = this.turns.get(choices) ?? 0;
     this.turns.set(choices, turn + 1);
     return all[turn % all.length];

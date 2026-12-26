@@ -21,6 +21,8 @@ export interface HandEvents {
   onRub: (id: string, at: Point) => void;
   onHold: (id: string) => void;
   onShake: (id: string) => void;
+  /** 들거나 문지르던 손을 뗐을 때 */
+  onRelease: (id: string) => void;
   /** 잔디에 내려앉은 다음 */
   onLand: (id: string) => void;
   /** 욕조나 집에 놓았을 때. home은 들기 전 자리다 */
@@ -193,6 +195,7 @@ export class Hand {
     if (actor) {
       actor.busy = false;
       this.flock.rest(actor);
+      this.events.onRelease(actor.id);
     }
     this.events.onChange();
   }
@@ -285,6 +288,7 @@ export class Hand {
     const over = this.held?.over;
     this.held = undefined;
     actor.busy = false;
+    this.events.onRelease(actor.id);
     if (over) {
       this.events.onDrop(actor.id, over, home);
       return;

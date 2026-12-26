@@ -7,16 +7,19 @@ import {
 } from 'react-router';
 import { HomePage } from './home/HomePage';
 import { RoomPage } from './room/RoomPage';
+import { SkyProvider } from './season/SkyProvider';
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/r/:code" element={<RoomRoute />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <SkyProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/r/:code" element={<RoomRoute />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </SkyProvider>
   );
 }
 

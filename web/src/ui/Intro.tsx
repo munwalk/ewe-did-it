@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Backdrop } from '../season/Backdrop';
 
 interface IntroProps {
   title: string;
@@ -11,7 +12,9 @@ interface IntroProps {
 export function Intro({ title, art, children }: IntroProps) {
   return (
     <main className="screen">
-      <div className="scene" />
+      <div className="scene">
+        <Backdrop />
+      </div>
       <div className="intro">
         <div className="intro-art">{art}</div>
         <section className="card">

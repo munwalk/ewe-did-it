@@ -15,9 +15,12 @@ import { SheepSprite } from '../sheep/SheepSprite';
 import { meadowImages, type SpritePose } from '../sheep/sprites';
 import type { Actor } from './flock';
 import { UNIT } from './geometry';
+import { Backdrop } from '../season/Backdrop';
+import { useSky } from '../season/SkyProvider';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { daysText } from '../room/days';
 import { useShortTags } from './useShortTags';
+import { isSleepy } from './sleep';
 import type { Move, Stage } from './stage';
 import { type ThingMenu, Things } from './Things';
 
@@ -105,6 +108,7 @@ export function Meadow(props: MeadowProps) {
   const [scene, scale] = useScale();
   const layout = useMedia(PC) ? 'pc' : 'phone';
   const calm = useMedia(REDUCED_MOTION);
+  const { night } = useSky();
   const myId = view.me?.sheepId;
 
   useLayoutEffect(() => {
@@ -117,8 +121,9 @@ export function Meadow(props: MeadowProps) {
       slots: slotsFor(slots, sheep.length),
       layout,
       calm,
+      night,
     });
-  }, [stage, info, view, myId, layout, calm]);
+  }, [stage, info, view, myId, layout, calm, night]);
 
   useEffect(() => {
     stage.enter();
@@ -143,13 +148,14 @@ export function Meadow(props: MeadowProps) {
     return one ? [{ actor, one }] : [];
   });
   const images = new Set(
-    shown.flatMap(({ one: { state, wearing } }) =>
-      meadowImages(state, wearing),
+    shown.flatMap(({ one }) =>
+      meadowImages(one.state, one.wearing, isSleepy(one, night)),
     ),
   );
 
   return (
     <div className="scene" ref={scene}>
+      <Backdrop />
       <div className="preload" aria-hidden="true">
         {[...images].map((src) => (
           <span key={src} style={{ backgroundImage: `url(${src})` }} />
@@ -235,7 +241,8 @@ function MeadowSheep(props: {
   const body = useRef<HTMLSpanElement>(null);
   useMove(body, stage.moves.get(id));
 
-  let pose: SpritePose = actor.pose;
+  const asleep = stage.isAsleep(id);
+  let pose: SpritePose = asleep ? { type: 'sleep' } : actor.pose;
   if (held) {
     pose = { type: 'lift', cell: held.tilt > 7 ? 0 : held.tilt < -7 ? 2 : 1 };
   } else if (petting) {
@@ -287,7 +294,7 @@ function MeadowSheep(props: {
             type="button"
             className="sheep"
             data-held={held !== undefined}
-            aria-label={`${mine ? '내 양 ' : ''}${nickname}, ${goal}, ${days ? `${days}, ` : ''}${info.states[state].label}`}
+            aria-label={`${mine ? '내 양 ' : ''}${nickname}, ${goal}, ${days ? `${days}, ` : ''}${info.states[state].label}${asleep ? ', 자는 중' : ''}`}
             onPointerDown={(event) => {
               if (event.button > 0) return;
               // 손가락이 양 밖으로 나가도 계속 받는다

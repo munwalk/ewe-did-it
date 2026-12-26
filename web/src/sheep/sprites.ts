@@ -25,7 +25,9 @@ export type SpritePose =
   | { type: 'walk'; cycle: number }
   /** 0부터 센다 */
   | { type: 'pet'; cell: number }
-  | { type: 'lift'; cell: number };
+  | { type: 'lift'; cell: number }
+  /** 밤에 잔다. 한 컷이다 */
+  | { type: 'sleep' };
 
 export const KIND_NAME: Record<ItemKind, string> = {
   scarf: '목도리',
@@ -100,6 +102,7 @@ export function bodyImage(state: SheepState, pose: SpritePose['type']) {
     walk: 'walk24',
     pet: 'pet',
     lift: 'lift',
+    sleep: 'sleep',
   }[pose];
   return `/sheep/${file}_${state}.webp`;
 }
@@ -120,7 +123,9 @@ export function itemImage(
     return all(`${folder}/${kind}`);
   }
   if (pose === 'turn') return all(`turn/${kind}_${state}`);
-  if (pose === 'pet' && kind === 'hat') return all(`pet/hat_${state}`);
+  // 자는 양은 쓰다듬을 때처럼 고개를 기울이고 있다
+  if ((pose === 'pet' || pose === 'sleep') && kind === 'hat')
+    return all(`pet/hat_${state}`);
   if (pose === 'lift' && kind === 'socks') {
     const legs = state === 'sulky' || state === 'shorn' ? state : 'normal';
     return all(`lift/socks_${legs}`);
@@ -129,9 +134,14 @@ export function itemImage(
 }
 
 /** 이 양이 들판에서 쓰는 그림 전부. 미리 받아두지 않으면 자세가 바뀔 때 깜빡인다 */
-export function meadowImages(state: SheepState, wearing: Item[]): string[] {
+export function meadowImages(
+  state: SheepState,
+  wearing: Item[],
+  sleepy = false,
+): string[] {
   const poses: SpritePose['type'][] =
     state === 'sulky' ? ['pet', 'lift'] : ['turn', 'walk', 'pet', 'lift'];
+  if (sleepy) poses.push('sleep', 'stand');
   return poses.flatMap((pose) => [
     bodyImage(state, pose),
     ...wearing.flatMap((item) => itemImage(item, state, pose).srcs),

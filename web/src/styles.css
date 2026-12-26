@@ -7,6 +7,20 @@
   --grass: #9dc45b;
   --paper: #fffdf6;
   --sand: #efe8d2;
+  /* 밤이 되거나 배경을 바꿀 때 걸리는 시간 */
+  --sky-ms: 1s;
+  transition: --grass var(--sky-ms);
+}
+
+/* 풀색도 배경 그림과 같이 천천히 바뀌게 한다 */
+@property --grass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9dc45b;
+}
+
+:root[data-night='true'] {
+  --sky: #3b4874;
 }
 
 *,
@@ -103,7 +117,6 @@ h1 {
   flex: none;
   height: var(--scene-height);
   margin-top: calc(-1 * var(--cut));
-  background: url('/meadow.webp') 0 0 / 100% 100% no-repeat;
   /* 양끼리의 앞뒤가 제목이나 버튼까지 번지지 않게 한다 */
   isolation: isolate;
 }
@@ -111,12 +124,109 @@ h1 {
 /* 화면이 배경보다 길 때 배경 끝과 풀색의 경계를 흐린다 */
 @media (max-aspect-ratio: 1170/2532),
   (min-width: 600px) and (min-height: 845px) {
-  .scene::before {
+  .backdrop::after {
     position: absolute;
     inset: 92% 0 0;
     background: linear-gradient(transparent, var(--grass));
     content: '';
   }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.backdrop > span {
+  position: absolute;
+  inset: 0;
+  background: 0 0 / 100% 100% no-repeat;
+}
+
+.backdrop > span[data-new='true'] {
+  animation: appear var(--sky-ms) ease-in-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 화면 너비만큼. 구름 크기는 폰 칸 너비를 기준으로 한다 */
+.clouds {
+  --band: calc(var(--scene-height) * 1170 / 2532);
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: var(--column);
+  margin-left: calc(var(--column) / -2);
+  overflow: hidden;
+  container-type: inline-size;
+  transition: opacity var(--sky-ms);
+}
+
+.clouds img {
+  position: absolute;
+  left: 0;
+  width: calc(var(--band) * var(--width));
+  transform: translateX(calc(100cqw * var(--left)));
+  /* 처음부터 제자리에 떠 있게 그만큼 먼저 시작한다 */
+  animation: drift var(--seconds) linear
+    calc(
+      var(--seconds) * -1 * (var(--left) + var(--width)) / (1 + var(--width))
+    )
+    infinite;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100cqw);
+  }
+}
+
+/* ---------- 밤 ---------- */
+
+/* 양은 이름표와 옷까지 같이 어두워진다. 창 안의 양은 낮과 같다 */
+.scene .sprites,
+.intro-art .sprites,
+.intro-art .sign,
+.thing img,
+.thing .sign-text {
+  transition: filter var(--sky-ms);
+}
+
+[data-night='true']
+  :is(
+    .scene .sprites,
+    .intro-art .sprites,
+    .intro-art .sign,
+    .thing img,
+    .thing .sign-text
+  ) {
+  filter: brightness(0.8) saturate(0.85) hue-rotate(-6deg);
+}
+
+:is(.top-title, .home-title) :is(h1, p),
+.message,
+.tag,
+.home-actions p {
+  transition: color var(--sky-ms);
+}
+
+[data-night='true'] :is(.top-title, .home-title, .message) :is(h1, p),
+[data-night='true'] .message {
+  color: #fff8e6;
+}
+
+[data-night='true'] :is(.tag, .home-actions p) {
+  color: #f4f1ff;
+  text-shadow:
+    0 0 3px rgb(24 34 84 / 85%),
+    0 0 6px rgb(24 34 84 / 60%);
 }
 
 /* ---------- 양 그림 ---------- */
@@ -479,6 +589,16 @@ h1 {
 
 .sheep-body[data-pose='stand'] {
   animation: breathe 3.2s ease-in-out infinite;
+}
+
+.sheep-body[data-pose='sleep'] {
+  animation: doze 4.6s ease-in-out infinite;
+}
+
+@keyframes doze {
+  50% {
+    transform: scale(1.012, 1.02);
+  }
 }
 
 .sheep-body[data-pose='pet'] {
@@ -2018,27 +2138,18 @@ form .recovery {
   }
 
   .screen::after,
-  .scene::before {
+  .backdrop::after {
     content: none;
   }
 
   .scene {
     align-self: center;
     width: calc(var(--scene-height) * 1170 / 2532);
-    background: none;
   }
 
   /* 넓은 배경의 가운데 1/6이 폰 배경과 같은 그림이다 */
-  .scene::before {
-    position: absolute;
+  .backdrop {
     inset: 0 -250%;
-    /* 물건을 놓을 자리가 비어 있는 배경 */
-    background: url('/meadow_open_wide.webp') 0 0 / 100% 100% no-repeat;
-    content: '';
-  }
-
-  .home .scene::before {
-    background-image: url('/meadow_wide.webp');
   }
 
   .home-sheep {

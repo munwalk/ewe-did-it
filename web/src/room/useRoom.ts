@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type RoomView } from '../api';
 import type { Stage } from '../meadow/stage';
+import { useSky } from '../season/SkyProvider';
 import { loadSheepInfo, type SheepInfo } from '../sheep/info';
 
 export interface RoomData {
@@ -16,6 +17,7 @@ const MIDNIGHT_SPREAD_MS = 10_000;
  * 끝난 다음에 반영한다.
  */
 export function useRoom(code: string, stage: Stage) {
+  const { setTime } = useSky();
   const [data, setData] = useState<RoomData>();
   /** 마지막으로 받을 때 생긴 문제. 받으면 사라진다 */
   const [error, setError] = useState<ApiError>();
@@ -36,7 +38,10 @@ export function useRoom(code: string, stage: Stage) {
       const mine = ++turn.current;
       try {
         const [view, info] = await Promise.all([
-          api.getRoom(code),
+          api.getRoom(code).then((it) => {
+            setTime(it);
+            return it;
+          }),
           loadSheepInfo(),
         ]);
         // 늦게 도착한 예전 응답이 새 응답을 덮지 않게 한다
@@ -59,7 +64,7 @@ export function useRoom(code: string, stage: Stage) {
         );
       }
     },
-    [code, show],
+    [code, show, setTime],
   );
 
   useEffect(

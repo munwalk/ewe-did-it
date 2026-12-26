@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { SheepState } from '../api';
+import { Backdrop } from '../season/Backdrop';
 import { SheepSprite } from '../sheep/SheepSprite';
 import type { Item } from '../sheep/sprites';
 
@@ -33,6 +34,7 @@ export function ProblemScreen(props: ProblemScreenProps) {
   return (
     <main className="screen">
       <div className="scene">
+        <Backdrop />
         {sheep.map(({ state, wearing, left, top, size }, i) => (
           <div
             key={`${left} ${top}`}

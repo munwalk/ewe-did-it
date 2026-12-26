@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { api, type MyRoom, type SheepState } from '../api';
+import { Backdrop } from '../season/Backdrop';
 import { loadSheepInfo, type SheepInfo } from '../sheep/info';
 import { SheepSprite } from '../sheep/SheepSprite';
 import type { Item, SpritePose } from '../sheep/sprites';
@@ -136,6 +137,7 @@ export function HomePage() {
   return (
     <main className="screen home">
       <div className="scene">
+        <Backdrop home />
         <div
           className="home-lane"
           style={WALKER.place as unknown as CSSProperties}

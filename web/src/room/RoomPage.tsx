@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type ApiError } from '../api';
 import { rememberRoom } from '../home/recentRooms';
 import { Stage } from '../meadow/stage';
+import { Backdrop } from '../season/Backdrop';
 import { Sheet } from '../ui/Sheet';
 import { useOnce } from '../ui/useOnce';
 import { JoinScreen } from './JoinScreen';
@@ -175,7 +176,9 @@ export function RoomPage({ code }: { code: string }) {
       <>
         {!loadError ? (
           <main className="screen">
-            <div className="scene" />
+            <div className="scene">
+              <Backdrop />
+            </div>
             <p className="message">양들을 부르는 중이에요</p>
           </main>
         ) : loadError.code === 'ROOM_NOT_FOUND' ? (

@@ -20,12 +20,16 @@ async function ready(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** 낮에는 폰 그림 한 장만 받는다 */
+const PHONE_DAY = /^(spring|summer|autumn|winter)_[a-d]_day\.webp$/;
+const WIDE_DAY = /^(spring|summer|autumn|winter)_[a-d]_day_wide\.webp$/;
+
 /** 내려받은 배경 그림 */
 function watchMeadow(page: Page) {
   const names = new Set<string>();
   page.on('request', (request) => {
-    const name = request.url().split('/').pop()!;
-    if (/^meadow.*\.webp$/.test(name)) names.add(name);
+    const [, name] = request.url().match(/\/meadow\/([^/]+\.webp)$/) ?? [];
+    if (name) names.add(name);
   });
   return names;
 }
@@ -133,7 +137,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await ready(page);
-    expect([...meadows]).toEqual(['meadow.webp']);
+    expect([...meadows]).toEqual([expect.stringMatching(PHONE_DAY)]);
     await page.screenshot({ path: `${SHOTS}/home-${size}.png` });
   });
 
@@ -152,7 +156,7 @@ for (const [width, height] of [
         expect.soft(await layoutProblems(page), name).toEqual([]);
       }
     }
-    expect([...meadows]).toEqual(['meadow.webp']);
+    expect([...meadows]).toEqual([expect.stringMatching(PHONE_DAY)]);
   });
 }
 
@@ -174,7 +178,7 @@ for (const [width, height, ...counts] of [
     await page.goto('/');
     await expect(page.locator('.home-sheep')).toHaveCount(4);
     await ready(page);
-    expect([...meadows]).toEqual(['meadow_wide.webp']);
+    expect([...meadows]).toEqual([expect.stringMatching(WIDE_DAY)]);
     expect(
       await page.evaluate(() => [
         document.documentElement.scrollWidth,
@@ -203,7 +207,7 @@ for (const [width, height, ...counts] of [
         expect(scene.x + scene.width / 2).toBeCloseTo(width / 2, 0);
       }
     }
-    expect(meadows.has('meadow.webp')).toBe(false);
+    expect([...meadows].filter((name) => PHONE_DAY.test(name))).toEqual([]);
   });
 }
 
@@ -219,7 +223,7 @@ test('가로로 눕힌 폰은 넓은 배경을 내려받지 않는다', async ({
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/');
   await ready(page);
-  expect([...meadows]).toEqual(['meadow.webp']);
+  expect([...meadows]).toEqual([expect.stringMatching(PHONE_DAY)]);
 });
 
 test('가로가 세로의 1.2배보다 좁으면 가운데에 폰 너비로 보인다', async ({

@@ -24,8 +24,11 @@ interface SheepSpriteProps {
 }
 
 const COLUMNS = { stand: 3, turn: 7, walk: 6, pet: 3, lift: 3 };
+/** 자는 양의 모자는 쓰다듬을 때 그림의 첫 컷이다 */
+const SLEEPING_HAT = { type: 'pet', cell: 0 } as const;
 
 function cellStyle(pose: SpritePose, delay: number): CSSProperties {
+  if (pose.type === 'sleep') return {};
   const columns = COLUMNS[pose.type];
   if (pose.type === 'walk') {
     return { '--cycle': `${pose.cycle}ms` } as CSSProperties;
@@ -52,6 +55,8 @@ export function SheepSprite(props: SheepSpriteProps) {
   const pose = props.pose ?? { type: 'stand' };
   const className = `sprite sprite-${pose.type}`;
   const cells = cellStyle(pose, delay);
+  const itemCells =
+    pose.type === 'sleep' ? cellStyle(SLEEPING_HAT, delay) : cells;
   return (
     <span className="sprites" aria-hidden="true">
       <span
@@ -77,7 +82,7 @@ export function SheepSprite(props: SheepSpriteProps) {
           <span
             key={item.kind}
             className={className}
-            style={{ ...image, ...cells }}
+            style={{ ...image, ...itemCells }}
           />
         );
       })}

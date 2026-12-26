@@ -12,6 +12,7 @@ import {
   findSpot,
   type Path,
   pathTo,
+  planArrival,
   planGather,
   planPlay,
   planStroll,
@@ -41,6 +42,8 @@ export interface Actor {
   shown: Place & { ms: number };
   /** 손에 들려 있거나 욕탕에 있어서 스스로 움직이지 않는다 */
   busy: boolean;
+  /** 밤이라 제자리에서 잔다. 부를 때만 걷는다 */
+  sleepy: boolean;
   timer?: ReturnType<typeof setTimeout>;
   misses: number;
 }
@@ -80,7 +83,7 @@ export class Flock {
 
   /** 서버에서 받은 양들과 자리로 맞춘다. calm이면 움직임 없이 자리만 바꾼다 */
   sync(
-    sheep: { id: string; state: SheepState }[],
+    sheep: { id: string; state: SheepState; sleepy?: boolean }[],
     slots: Place[],
     layout: Layout,
     calm: boolean,
@@ -98,16 +101,23 @@ export class Flock {
     if (calm) this.mode = 'line';
     // 들판을 처음 열었을 때 있던 양은 이미 자리에 있다
     const walksIn = before.length > 0 && !restart && !calm && !this.paused;
-    this.actors = sheep.map(({ id, state }, i) => {
+    const goingHome: Actor[] = [];
+    this.actors = sheep.map(({ id, state, sleepy = false }, i) => {
       const actor = before.find((one) => one.id === id);
       if (!actor || restart) {
         if (actor) this.clear(actor);
         const outside = !actor && walksIn && SPEED[state] > 0;
-        return this.create(id, state, outside ? this.edge(slots[i]) : slots[i]);
+        const at = outside ? this.edge(slots[i]) : slots[i];
+        return this.create(id, state, sleepy, at);
       }
       const slowed = SPEED[state] === 0 && SPEED[actor.state] > 0;
-      const woke = SPEED[state] > 0 && SPEED[actor.state] === 0;
+      const woke =
+        SPEED[state] > 0 &&
+        !sleepy &&
+        (SPEED[actor.state] === 0 || actor.sleepy);
+      if (sleepy && (moved || !actor.sleepy)) goingHome.push(actor);
       actor.state = state;
+      actor.sleepy = sleepy;
       // 삐진 양은 놀 때도 자기 자리에 있다
       if (!actor.busy && SPEED[state] === 0 && (slowed || moved)) {
         this.glide(actor, slots[i], 420);
@@ -126,6 +136,7 @@ export class Flock {
           this.walkIn(actor);
         }
       }
+      for (const actor of goingHome) this.walkHome(actor);
     }
     this.onChange();
   }
@@ -150,6 +161,7 @@ export class Flock {
   play() {
     if (this.calm) return;
     this.mode = 'play';
+    for (const actor of this.actors) if (actor.sleepy) this.walkHome(actor);
     const plan = planPlay(
       this.walkers(),
       this.obstacles(),
@@ -174,7 +186,8 @@ export class Flock {
       return;
     }
     const plan = planGather(
-      this.walkers(),
+      // 자던 양도 일어나서 온다
+      this.walkers(true),
       this.slots,
       Date.now(),
       this.layout,
@@ -260,7 +273,12 @@ export class Flock {
     actor.pose = { type: 'stand' };
   }
 
-  private create(id: string, state: SheepState, at: Place): Actor {
+  private create(
+    id: string,
+    state: SheepState,
+    sleepy: boolean,
+    at: Place,
+  ): Actor {
     return {
       id,
       state,
@@ -269,6 +287,7 @@ export class Flock {
       flipped: false,
       shown: { ...at, ms: 0 },
       busy: false,
+      sleepy,
       misses: 0,
     };
   }
@@ -304,6 +323,29 @@ export class Flock {
     });
   }
 
+  /** 잘 양이 자기 자리로 간다 */
+  private walkHome(actor: Actor) {
+    const slot = this.slots[this.actors.indexOf(actor)];
+    if (actor.busy) return;
+    if (this.paused) {
+      this.put(actor, slot);
+      return;
+    }
+    if (distance(this.where(actor), slot) < 1) return;
+    const others = this.actors
+      .filter((other) => other !== actor)
+      .map((other) => other.path);
+    const { path } = planArrival(
+      { path: actor.path, speed: SPEED[actor.state] },
+      slot,
+      [...others, ...this.obstacles()],
+      Date.now(),
+      this.layout,
+      false,
+    );
+    this.go(actor, path, false, () => {});
+  }
+
   private glide(actor: Actor, to: Place, ms: number) {
     this.clear(actor);
     this.put(actor, to);
@@ -312,10 +354,10 @@ export class Flock {
     this.onChange();
   }
 
-  private walkers(): Walker[] {
+  private walkers(calling = false): Walker[] {
     return this.actors.map((actor) => ({
       path: actor.path,
-      speed: actor.busy ? 0 : SPEED[actor.state],
+      speed: actor.busy || (actor.sleepy && !calling) ? 0 : SPEED[actor.state],
     }));
   }
 
@@ -328,7 +370,7 @@ export class Flock {
   private stroll(actor: Actor) {
     if (this.mode !== 'play' || this.paused || actor.busy) return;
     const speed = SPEED[actor.state];
-    if (!speed) return;
+    if (!speed || actor.sleepy) return;
     const others = this.actors
       .filter((other) => other !== actor)
       .map((other) => other.path);

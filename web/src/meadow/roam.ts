@@ -184,6 +184,27 @@ export function planStroll(
   return best;
 }
 
+/** 다른 양들과 덜 겹치게 출발을 늦춘 길. 늦을수록, 오래 걸릴수록 나쁘다 */
+export function planArrival(
+  walker: Walker,
+  slot: Place,
+  others: Path[],
+  now: number,
+  layout: Layout,
+  fast: boolean,
+): { path: Path; score: number } {
+  let best = { path: walker.path, score: Infinity };
+  for (let delay = 0; delay <= 3000; delay += 300) {
+    const path = pathTo(walker, slot, now, layout, { fast, delay });
+    const score =
+      countClashes(path, others, now) * 4 +
+      delay / 500 +
+      (path.start + path.ms - now) / 1500;
+    if (score < best.score) best = { path, score };
+  }
+  return best;
+}
+
 function permutations<T>(items: T[]): T[][] {
   if (items.length < 2) return [items];
   return items.flatMap((item, i) =>
@@ -222,22 +243,16 @@ export function planGather(
       const others = walkers.flatMap((w, j) =>
         j === i ? [] : [plan[j] ?? stay(positionAt(w.path, now))],
       );
-      let bestScore = Infinity;
-      for (let delay = 0; delay <= 3000; delay += 300) {
-        const path = pathTo(walkers[i], slot, now, layout, {
-          fast: true,
-          delay,
-        });
-        const score =
-          countClashes(path, others, now) * 4 +
-          delay / 500 +
-          (path.start + path.ms - now) / 1500;
-        if (score < bestScore) {
-          bestScore = score;
-          plan[i] = path;
-        }
-      }
-      cost += bestScore;
+      const { path, score } = planArrival(
+        walkers[i],
+        slot,
+        others,
+        now,
+        layout,
+        true,
+      );
+      plan[i] = path;
+      cost += score;
     }
     if (cost < bestCost) {
       bestCost = cost;
