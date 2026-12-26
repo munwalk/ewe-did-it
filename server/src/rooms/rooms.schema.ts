@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { BADGE_KEYS } from '../badges/medal-rule.js';
-import { KNIT_COLORS, KNIT_KINDS } from '../sheep/knit-rule.js';
+import {
+  ACCENT_COLORS,
+  KNIT_COLORS,
+  KNIT_KINDS,
+  KNIT_PATTERNS,
+} from '../sheep/knit-rule.js';
 import { EVERY_DAY } from '../sheep/schedule-rule.js';
 
 const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
@@ -88,10 +93,13 @@ export const checkinSchema = z
   .prefault({});
 export type CheckinInput = z.infer<typeof checkinSchema>;
 
+/** 무늬를 안 보내면 민무늬다. 무지개는 고를 수 없다 */
 export const knitSchema = z.object(
   {
     kind: z.enum(KNIT_KINDS, { error }),
     color: z.enum(KNIT_COLORS, { error }),
+    pattern: z.enum(KNIT_PATTERNS, { error }).nullable().default(null),
+    accent: z.enum(ACCENT_COLORS, { error }).nullable().default(null),
   },
   { error },
 );

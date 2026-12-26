@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { Medal } from '../api';
+import { type BaseColor, COLOR_NAME } from '../sheep/sprites';
 import { useDialog, useDismissOutside } from '../ui/useDialog';
 import { BADGES, medalName } from './badge';
 import { MedalImage } from './MedalImage';
@@ -7,12 +8,15 @@ import { MedalImage } from './MedalImage';
 interface MedalPopupProps {
   /** 두 개 이상이면 한 번에 알린다 */
   medals: Medal[];
+  /** 이 메달로 새로 열린 색 */
+  opened: BaseColor[];
   onShowAll: () => void;
   onClose: () => void;
 }
 
 /** 메달을 받았을 때 가운데에 크게 */
-export function MedalPopup({ medals, onShowAll, onClose }: MedalPopupProps) {
+export function MedalPopup(props: MedalPopupProps) {
+  const { medals, opened, onShowAll, onClose } = props;
   const dialog = useDialog(onClose);
   useDismissOutside(dialog.ref, onClose);
   const good = useRef<HTMLButtonElement>(null);
@@ -38,6 +42,13 @@ export function MedalPopup({ medals, onShowAll, onClose }: MedalPopupProps) {
           ? '그동안 한 것도 다 세어뒀어요'
           : `${rule} ${best.step}${unit}`}
       </p>
+      {opened.length > 0 && (
+        <p>
+          <b>
+            {opened.map((color) => COLOR_NAME[color]).join(', ')} 실이 열렸어요!
+          </b>
+        </p>
+      )}
       <div className="row">
         <button type="button" className="button" onClick={onShowAll}>
           배지 보기

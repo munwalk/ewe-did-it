@@ -1,4 +1,4 @@
-import type { Item } from './sheep/sprites';
+import type { BaseColor, Item } from './sheep/sprites';
 
 export type SheepState = 'fluffy' | 'dusty' | 'dirty' | 'sulky' | 'shorn';
 
@@ -50,6 +50,9 @@ export interface MyRoom {
   missedDays: number;
 }
 
+/** 색마다 필요한 메달 수. 서버가 정한다 */
+export type ColorMedals = Record<BaseColor, number>;
+
 export interface Me {
   sheepId: string;
   checkedInToday: boolean;
@@ -58,6 +61,7 @@ export interface Me {
   unseenNews: number;
   /** 지금까지 받은 메달 수 */
   medals: number;
+  colorMedals: ColorMedals;
   /** 아직 축하를 안 본 메달 */
   newMedals: Medal[];
   /** 축하를 한 번도 안 봤다. 새 메달이 여러 개면 한 번에 알린다 */
@@ -118,6 +122,9 @@ export interface Closet {
   /** 지금까지 깎은 수. 0이면 양털이 한 번도 없었다 */
   shears: number;
   fur: number;
+  /** 지금까지 받은 메달 수 */
+  medals: number;
+  colorMedals: ColorMedals;
   items: ClosetItem[];
 }
 
@@ -238,6 +245,7 @@ export const api = {
 
   shear: (code: string) => request<Closet>('POST', `${room(code)}/me/shear`),
 
+  /** 가끔 고른 것과 다른 옷이 나온다. 돌아온 옷장에서 id로 찾는다 */
   knit: (code: string, item: Item) =>
     request<{ id: string; closet: Closet }>(
       'POST',

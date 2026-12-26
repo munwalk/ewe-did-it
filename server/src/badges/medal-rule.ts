@@ -22,6 +22,10 @@ export function getTier(key: BadgeKey, count: number): number {
   return MEDAL_STEPS[key].filter((step) => count >= step).length;
 }
 
+/** 배지를 통틀어 받은 메달 수. 새 색도 이 수로 열린다 */
+export const countMedals = (counts: BadgeCounts) =>
+  BADGE_KEYS.reduce((sum, key) => sum + getTier(key, counts[key]), 0);
+
 /** 받았는데 아직 축하를 안 본 메달 */
 export function getNewMedals(counts: BadgeCounts, seen: SeenMedals) {
   return BADGE_KEYS.flatMap((key) => {

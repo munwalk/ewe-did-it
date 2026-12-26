@@ -116,20 +116,38 @@ enum KnitColor {
   navy
   mustard
   green
+  pink
+  sky
+  purple
+  /// 두 번째 색으로만 쓴다
+  white
+  /// 고를 수 없고 뜰 때 가끔 나온다
+  rainbow
 
   @@map("knit_color")
 }
 
+enum KnitPattern {
+  stripe
+  snow
+
+  @@map("knit_pattern")
+}
+
 model Knit {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  makerId   String    @map("maker_id") @db.Uuid
-  ownerId   String    @map("owner_id") @db.Uuid
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  makerId   String       @map("maker_id") @db.Uuid
+  ownerId   String       @map("owner_id") @db.Uuid
   kind      KnitKind
   color     KnitColor
-  worn      Boolean   @default(false)
-  giftedAt  DateTime? @map("gifted_at") @db.Timestamptz(3)
-  seenAt    DateTime? @map("seen_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// 민무늬면 pattern과 accent가 둘 다 null. 하나만 있는 것은 knits_pattern_accent_check로 막는다
+  pattern   KnitPattern?
+  /// 무늬의 두 번째 색
+  accent    KnitColor?
+  worn      Boolean      @default(false)
+  giftedAt  DateTime?    @map("gifted_at") @db.Timestamptz(3)
+  seenAt    DateTime?    @map("seen_at") @db.Timestamptz(3)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   maker Sheep @relation("maker", fields: [makerId], references: [id])
   owner Sheep @relation("owner", fields: [ownerId], references: [id])

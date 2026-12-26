@@ -1,11 +1,20 @@
 import type { SheepState } from '../api';
 
 export type ItemKind = 'scarf' | 'hat' | 'socks';
-export type ItemColor = 'navy' | 'mustard' | 'green';
+/** 고를 수 있는 바탕색 */
+export type BaseColor =
+  'navy' | 'mustard' | 'green' | 'pink' | 'sky' | 'purple';
+/** 두 번째 색. 하양은 여기에만 쓴다 */
+export type AccentColor = BaseColor | 'white';
+export type ItemPattern = 'stripe' | 'snow';
 
 export interface Item {
   kind: ItemKind;
-  color: ItemColor;
+  /** 무지개는 고를 수 없고 가끔 나온다 */
+  color: BaseColor | 'rainbow';
+  /** 민무늬면 pattern과 accent가 둘 다 없다 */
+  pattern?: ItemPattern | null;
+  accent?: AccentColor | null;
 }
 
 export type SpritePose =
@@ -23,20 +32,66 @@ export const KIND_NAME: Record<ItemKind, string> = {
   hat: '모자',
   socks: '양말',
 };
-export const COLOR_NAME: Record<ItemColor, string> = {
+export const COLOR_NAME: Record<AccentColor | 'rainbow', string> = {
   navy: '남색',
   mustard: '겨자',
   green: '초록',
+  pink: '분홍',
+  sky: '하늘',
+  purple: '보라',
+  white: '하양',
+  rainbow: '무지개',
 };
-/** 초록 목도리 */
-export const itemName = ({ kind, color }: Item) =>
-  `${COLOR_NAME[color]} ${KIND_NAME[kind]}`;
+export const PATTERN_NAME: Record<ItemPattern, string> = {
+  stripe: '줄무늬',
+  snow: '눈꽃',
+};
+/** 초록 목도리, 분홍 줄무늬 목도리, 분홍 하늘 줄무늬 목도리 */
+export const itemName = ({ kind, color, pattern, accent }: Item) =>
+  [
+    COLOR_NAME[color],
+    accent && accent !== 'white' && COLOR_NAME[accent],
+    pattern && PATTERN_NAME[pattern],
+    KIND_NAME[kind],
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+/** 그림 이름에서 색 자리에 들어가는 것. 무늬 옷은 바탕과 무늬 두 장이고 뒤의 것이 위에 온다 */
+export const lookNames = ({ color, pattern, accent }: Item) =>
+  pattern && accent ? [`solid-${color}`, `${pattern}-${accent}`] : [color];
+
+/**
+ * 겹친 그림을 한 요소의 배경으로 그린다. 컷과 움직임을 같이 써서 두 장이 어긋날 수 없다.
+ * CSS는 앞에 적은 배경을 위에 그린다.
+ */
+export const stack = (srcs: string[]) => ({
+  backgroundImage: srcs
+    .toReversed()
+    .map((src) => `url(${src})`)
+    .join(', '),
+});
+
+/** 셋을 다 입었고 색과 무늬가 모두 같다 */
+export function isMatching(wearing: Item[]): boolean {
+  const looks = new Set(wearing.map((item) => lookNames(item).join()));
+  const kinds = new Set(wearing.map(({ kind }) => kind));
+  return kinds.size === LAYERS.length && looks.size === 1;
+}
 
 /** 겹치는 순서. 뒤의 것이 위에 온다 */
 const LAYERS: ItemKind[] = ['socks', 'scarf', 'hat'];
 
 export const dressOrder = <T extends Item>(items: T[]) =>
   items.toSorted((a, b) => LAYERS.indexOf(a.kind) - LAYERS.indexOf(b.kind));
+
+/** 전에 입던 것과 다른 깔맞춤을 새로 맞췄다 */
+export const isNewMatching = (before: Item[], after: Item[]) =>
+  isMatching(after) &&
+  !(
+    isMatching(before) &&
+    lookNames(before[0]).join() === lookNames(after[0]).join()
+  );
 
 export function bodyImage(state: SheepState, pose: SpritePose['type']) {
   const file = {
@@ -51,23 +106,26 @@ export function bodyImage(state: SheepState, pose: SpritePose['type']) {
 
 /** still이면 한 컷짜리 그림이라 자세를 따라 컷을 바꾸지 않는다 */
 export function itemImage(
-  { kind, color }: Item,
+  item: Item,
   state: SheepState,
   pose: SpritePose['type'],
-): { src: string; still: boolean } {
+): { srcs: string[]; still: boolean } {
+  const { kind } = item;
+  const all = (path: string, still = false) => ({
+    srcs: lookNames(item).map((look) => `/items/${path}_${look}.webp`),
+    still,
+  });
   if (pose === 'walk') {
     const folder = state === 'shorn' ? 'walk24_shorn' : 'walk24';
-    return { src: `/items/${folder}/${kind}_${color}.webp`, still: false };
+    return all(`${folder}/${kind}`);
   }
-  if (pose === 'turn')
-    return { src: `/items/turn/${kind}_${state}_${color}.webp`, still: false };
-  if (pose === 'pet' && kind === 'hat')
-    return { src: `/items/pet/hat_${state}_${color}.webp`, still: false };
+  if (pose === 'turn') return all(`turn/${kind}_${state}`);
+  if (pose === 'pet' && kind === 'hat') return all(`pet/hat_${state}`);
   if (pose === 'lift' && kind === 'socks') {
     const legs = state === 'sulky' || state === 'shorn' ? state : 'normal';
-    return { src: `/items/lift/socks_${legs}_${color}.webp`, still: false };
+    return all(`lift/socks_${legs}`);
   }
-  return { src: `/items/${state}/${kind}_${color}.webp`, still: true };
+  return all(`${state}/${kind}`, true);
 }
 
 /** 이 양이 들판에서 쓰는 그림 전부. 미리 받아두지 않으면 자세가 바뀔 때 깜빡인다 */
@@ -76,6 +134,6 @@ export function meadowImages(state: SheepState, wearing: Item[]): string[] {
     state === 'sulky' ? ['pet', 'lift'] : ['turn', 'walk', 'pet', 'lift'];
   return poses.flatMap((pose) => [
     bodyImage(state, pose),
-    ...wearing.map((item) => itemImage(item, state, pose).src),
+    ...wearing.flatMap((item) => itemImage(item, state, pose).srcs),
   ]);
 }

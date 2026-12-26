@@ -32,11 +32,14 @@ export default defineConfig({
       cwd: '../server',
       env: { DATABASE_URL: TEST_DATABASE_URL, PORT: String(API_PORT) },
       port: API_PORT,
+      // 빌드가 느린 날에는 1분이 넘는다
+      timeout: 180_000,
     },
     {
       command: `npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
       env: { API_URL: `http://127.0.0.1:${API_PORT}` },
       port: WEB_PORT,
+      timeout: 180_000,
     },
   ],
 });

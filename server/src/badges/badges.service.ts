@@ -7,6 +7,7 @@ import type { DateString } from '../sheep/seoul-date.js';
 import {
   BADGE_KEYS,
   type BadgeCounts,
+  countMedals,
   getNewMedals,
   getTier,
   MEDAL_STEPS,
@@ -41,14 +42,15 @@ export class BadgesService {
       }),
     ]);
     return {
-      medals: BADGE_KEYS.reduce(
-        (sum, key) => sum + getTier(key, counts[key]),
-        0,
-      ),
+      medals: countMedals(counts),
       newMedals: getNewMedals(counts, (medalsSeen ?? {}) as SeenMedals),
       /** 축하를 한 번도 안 봤다. 새 메달이 여러 개면 한 번에 알린다 */
       firstMedals: medalsSeen === null,
     };
+  }
+
+  async countMedals(tx: Tx, sheepId: string) {
+    return countMedals(await this.count(tx, sheepId));
   }
 
   async markSeen(sheepId: string, sent: SeenMedals) {

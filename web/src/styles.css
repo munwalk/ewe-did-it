@@ -1568,6 +1568,8 @@ form .recovery {
   top: 21.2%;
   left: 67.2%;
   width: 30.3%;
+  aspect-ratio: 1;
+  background-size: 100% 100%;
   animation: puff 0.5s ease-out;
 }
 
@@ -1783,11 +1785,12 @@ form .recovery {
   border-radius: 18px;
 }
 
-.thing-card img {
+.item-icon {
   display: block;
   width: 76px;
   height: 76px;
   margin: 0 auto;
+  background-size: 100% 100%;
 }
 
 .thing-card b {
@@ -1815,32 +1818,84 @@ form .recovery {
   margin-top: 10px;
 }
 
-.colors .choice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* 보이는 것보다 넓게 눌린다 */
+.color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
   height: 44px;
-  padding: 0 14px 0 10px;
-  font-size: 15px;
-  font-weight: 600;
+  padding: 0;
+  background: none;
 }
 
-.colors i {
-  width: 24px;
-  height: 24px;
+.color[aria-pressed='true'] {
+  background: none;
+}
+
+.color i {
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
 }
 
-.colors i[data-color='navy'] {
+.color[aria-pressed='true'] i {
+  outline: 3px solid var(--brown);
+  outline-offset: 3px;
+}
+
+.color[aria-disabled='true'] i {
+  opacity: 0.5;
+}
+
+.color .icon {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+}
+
+.accents {
+  margin-top: 2px;
+}
+
+.accents i {
+  width: 26px;
+  height: 26px;
+}
+
+.patterns {
+  margin-top: 4px;
+}
+
+.color i[data-color='navy'] {
   background: #2f5c9e;
 }
 
-.colors i[data-color='mustard'] {
+.color i[data-color='mustard'] {
   background: #e3a52b;
 }
 
-.colors i[data-color='green'] {
+.color i[data-color='green'] {
   background: #3f8558;
+}
+
+.color i[data-color='pink'] {
+  background: #ee93a6;
+}
+
+.color i[data-color='sky'] {
+  background: #7fbfe3;
+}
+
+.color i[data-color='purple'] {
+  background: #9a7cc0;
+}
+
+/* 판과 색이 비슷해서 테두리를 두른다 */
+.color i[data-color='white'] {
+  background: #f6efe2;
+  box-shadow: inset 0 0 0 1px #d9cfb4;
 }
 
 .hut-actions {
@@ -1931,9 +1986,16 @@ form .recovery {
     padding: 2px 4px 6px;
   }
 
-  .thing-card img {
+  .item-icon {
     width: 52px;
     height: 52px;
+  }
+
+  /* 두 번째 색까지 고르면 판이 길다. 더 낮으면 옷 그림을 줄여서 얼굴을 안 가린다 */
+  .things-grid:not(.owned) .item-icon {
+    --side: clamp(20px, 100dvh - 555px, 52px);
+    width: var(--side);
+    height: var(--side);
   }
 
   .hut-actions .button {

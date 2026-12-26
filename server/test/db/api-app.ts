@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
+import { Dice } from '../../src/common/dice.js';
 import { Clock } from '../../src/common/clock.js';
 import { toDbDate } from '../../src/prisma/db-date.js';
 import { addDays, todayInSeoul } from '../../src/sheep/seoul-date.js';
@@ -14,6 +15,8 @@ export const prisma = createTestPrisma();
 export let app: NestExpressApplication;
 export let now: Date;
 export let logs: string[];
+/** 무지개를 정하는 수. 0이면 무지개다. 평소에는 안 나오게 둔다 */
+export let roll: number;
 
 /** 테스트 파일마다 한 번 부른다. 테스트마다 빈 DB와 새 앱으로 시작한다 */
 export function useApi() {
@@ -21,6 +24,7 @@ export function useApi() {
     await resetDatabase(prisma);
     now = new Date('2027-01-03T03:00:00Z');
     logs = [];
+    roll = 1;
     const write = (...args: unknown[]) => {
       logs.push(args.map(String).join(' '));
     };
@@ -28,6 +32,8 @@ export function useApi() {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Clock)
       .useValue({ now: () => now, today: () => todayInSeoul(now) })
+      .overrideProvider(Dice)
+      .useValue({ roll: () => roll })
       .compile();
     // 요청 제한 횟수는 앱마다 따로 센다
     app = configureApp(
@@ -45,6 +51,10 @@ export function useApi() {
 
 export function setNow(time: string | number) {
   now = new Date(time);
+}
+
+export function setRoll(next: number) {
+  roll = next;
 }
 
 export const http = () => request(app.getHttpServer());

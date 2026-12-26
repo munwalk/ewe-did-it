@@ -161,3 +161,31 @@ export async function washFirst(code: string, dirty: string, washer: string) {
     "due_on = (now() AT TIME ZONE 'Asia/Seoul')::date - 1",
   );
 }
+
+/** 첫 번째 양에게 옷을 입힌다 */
+export async function dress(
+  code: string,
+  items: {
+    kind: string;
+    color: string;
+    pattern?: string;
+    accent?: string;
+    worn?: boolean;
+  }[],
+) {
+  const db = new Client({ connectionString: TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    for (const { kind, color, pattern, accent, worn = true } of items) {
+      await db.query(
+        `INSERT INTO knits (maker_id, owner_id, kind, color, pattern, accent, worn)
+         SELECT mine.id, mine.id, $2, $3, $4, $5, $6
+         FROM (SELECT sheep.id FROM sheep JOIN rooms ON rooms.id = room_id
+               WHERE code = $1 ORDER BY sheep.created_at LIMIT 1) AS mine`,
+        [code, kind, color, pattern ?? null, accent ?? null, worn],
+      );
+    }
+  } finally {
+    await db.end();
+  }
+}

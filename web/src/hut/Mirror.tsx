@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import type { SheepInfo } from '../sheep/info';
 import { NameTag } from '../sheep/SheepSprite';
-import { dressOrder, type Item } from '../sheep/sprites';
-import { type RoomState, spinImage, spinItemImage } from './closet';
+import { dressOrder, type Item, lookNames, stack } from '../sheep/sprites';
+import { type RoomState, spinImage, spinItemImages } from './closet';
 
 /** 한 바퀴의 컷 수. 0번이 정면이다 */
 export const FRAMES = 24;
@@ -90,13 +90,10 @@ function SpinSheep(props: Omit<MirrorProps, 'onTurn'> & { flipped?: boolean }) {
       />
       {dressOrder(wearing).map((item) => (
         <span
-          key={`${item.kind}-${item.color}`}
+          key={[item.kind, ...lookNames(item)].join()}
           className="spin"
           data-dropping={item.kind === dropping}
-          style={{
-            backgroundImage: `url(${spinItemImage(state, item)})`,
-            ...cell,
-          }}
+          style={{ ...stack(spinItemImages(state, item)), ...cell }}
         />
       ))}
     </span>

@@ -7,6 +7,7 @@ import {
   type Item,
   itemImage,
   type SpritePose,
+  stack,
 } from './sprites';
 
 interface SheepSpriteProps {
@@ -68,8 +69,8 @@ export function SheepSprite(props: SheepSpriteProps) {
         />
       )}
       {dressOrder(wearing).map((item) => {
-        const { src, still } = itemImage(item, state, pose.type);
-        const image = { backgroundImage: `url(${src})` };
+        const { srcs, still } = itemImage(item, state, pose.type);
+        const image = stack(srcs);
         return still ? (
           <span key={item.kind} className="sprite" style={image} />
         ) : (

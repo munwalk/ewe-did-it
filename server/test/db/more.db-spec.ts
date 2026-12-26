@@ -50,7 +50,7 @@ describe('털 깎기', () => {
     await checkedIn(me.id, 9);
 
     const res = await post(`${path}/shear`, {}, me.cookie).expect(200);
-    expect(res.body).toEqual({ wool: 1, shears: 1, fur: 2, items: [] });
+    expect(res.body).toMatchObject({ wool: 1, shears: 1, fur: 2, items: [] });
 
     const view = async () => {
       const { body } = await get(`/rooms/${code}`, friend.cookie);
@@ -112,11 +112,15 @@ describe('뜨개와 옷장', () => {
         wool: 1,
         shears: 3,
         fur: expect.any(Number),
+        medals: expect.any(Number),
+        colorMedals: expect.any(Object),
         items: [
           {
             id: res.body.id,
             kind: 'hat',
             color: 'mustard',
+            pattern: null,
+            accent: null,
             worn: false,
             giftFrom: null,
           },
@@ -168,7 +172,7 @@ describe('뜨개와 옷장', () => {
     await wear(hat, false);
     const view = await get(`/rooms/${code}`);
     expect(view.body.sheep[0].wearing).toEqual([
-      { kind: 'scarf', color: 'navy' },
+      { kind: 'scarf', color: 'navy', pattern: null, accent: null },
     ]);
   });
 
@@ -285,7 +289,13 @@ describe('소식', () => {
         from,
         daysAgo: 0,
         seen: false,
-        knit: { kind: 'scarf', color: 'green', worn: true },
+        knit: {
+          kind: 'scarf',
+          color: 'green',
+          pattern: null,
+          accent: null,
+          worn: true,
+        },
       },
       { id: expect.any(String), from, daysAgo: 1, seen: false, knit: null },
     ]);

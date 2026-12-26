@@ -1,13 +1,21 @@
 import { Injectable } from '@nestjs/common';
+import { BadgesService } from '../badges/badges.service.js';
 import { ApiException } from '../common/api-error.js';
+import { Dice } from '../common/dice.js';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inTransaction, lockSheep, type Tx } from '../prisma/transaction.js';
 import { ACTIVE } from '../sheep/active.js';
 import {
+  checkLook,
+  COLOR_MEDALS,
   getWool,
-  type KnitColor,
+  isRainbow,
+  ITEM_SELECT,
   type KnitKind,
+  type KnitLook,
+  RAINBOW_SIDES,
+  RAINBOW_WAIT,
   WOOL_COST,
 } from '../sheep/knit-rule.js';
 import type { DateString } from '../sheep/seoul-date.js';
@@ -24,7 +32,11 @@ interface Owner {
  */
 @Injectable()
 export class KnitsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badges: BadgesService,
+    private readonly dice: Dice,
+  ) {}
 
   async shear(sheepId: string, today: DateString, now: Date) {
     return inTransaction(this.prisma, async (tx) => {
@@ -56,18 +68,28 @@ export class KnitsService {
     return this.readCloset(this.prisma, sheepId);
   }
 
-  /** 뜬 옷은 옷장에 들어간다. 입을지 선물할지는 그다음에 고른다. */
-  async knit(
-    sheepId: string,
-    { kind, color }: { kind: KnitKind; color: KnitColor },
-  ) {
+  /**
+   * 뜬 옷은 옷장에 들어간다. 입을지 선물할지는 그다음에 고른다.
+   * 가끔 고른 것 대신 무지개가 나온다.
+   */
+  async knit(sheepId: string, input: KnitLook & { kind: KnitKind }) {
+    const { kind, ...look } = input;
     return inTransaction(this.prisma, async (tx) => {
       await lockSheep(tx, sheepId);
+      const wrong = checkLook(look, await this.badges.countMedals(tx, sheepId));
+      if (wrong) throw new ApiException(wrong);
       if ((await this.readWool(tx, sheepId)).wool < WOOL_COST[kind]) {
         throw new ApiException('NOT_ENOUGH_WOOL');
       }
       const { id } = await tx.knit.create({
-        data: { makerId: sheepId, ownerId: sheepId, kind, color },
+        data: {
+          makerId: sheepId,
+          ownerId: sheepId,
+          kind,
+          ...((await this.drawRainbow(tx, sheepId))
+            ? { color: 'rainbow' }
+            : look),
+        },
         select: { id: true },
       });
       return { id, closet: await this.readCloset(tx, sheepId) };
@@ -116,6 +138,20 @@ export class KnitsService {
     });
   }
 
+  /** 양을 잠근 다음에 불러야 동시에 떠도 7벌을 제대로 센다 */
+  private async drawRainbow(tx: Tx, sheepId: string) {
+    const recent = await tx.knit.findMany({
+      where: { makerId: sheepId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: RAINBOW_WAIT,
+      select: { color: true },
+    });
+    return isRainbow(
+      recent.map(({ color }) => color),
+      this.dice.roll(RAINBOW_SIDES),
+    );
+  }
+
   private async lockKnit(tx: Tx, id: string, ownerId: string) {
     await tx.$queryRaw`SELECT id FROM knits WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
     const knit = await tx.knit.findUnique({ where: { id, ownerId } });
@@ -141,8 +177,7 @@ export class KnitsService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
-        kind: true,
-        color: true,
+        ...ITEM_SELECT,
         worn: true,
         makerId: true,
         maker: { select: { nickname: true } },
@@ -153,6 +188,8 @@ export class KnitsService {
       /** 지금까지 깎은 수. 0이면 양털이 한 번도 없었던 것이다 */
       shears,
       fur: getFur(checkins, shears),
+      medals: await this.badges.countMedals(tx, sheepId),
+      colorMedals: COLOR_MEDALS,
       items: items.map(({ maker, makerId, ...item }) => ({
         ...item,
         /** 떠준 친구. 내가 떴으면 null */

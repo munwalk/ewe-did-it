@@ -91,6 +91,7 @@ describe('방', () => {
       fur: 0,
       unseenNews: 0,
       medals: 0,
+      colorMedals: expect.any(Object),
       newMedals: [],
       firstMedals: true,
       awayFriends: [],

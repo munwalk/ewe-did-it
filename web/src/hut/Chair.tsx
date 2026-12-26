@@ -1,8 +1,8 @@
-import { dressOrder, type Item, type ItemColor } from '../sheep/sprites';
+import { type BaseColor, dressOrder, type Item, stack } from '../sheep/sprites';
 import {
   chairImage,
-  chairItemImage,
-  iconImage,
+  chairItemImages,
+  iconImages,
   type RoomState,
 } from './closet';
 
@@ -10,7 +10,7 @@ interface ChairProps {
   state: RoomState;
   wearing: Item[];
   /** 뜨고 있는 색 */
-  color: ItemColor;
+  color: BaseColor;
   /** 뜬 길이. 0~3 */
   length: number;
   busy: boolean;
@@ -40,11 +40,11 @@ export function Chair(props: ChairProps) {
           <span
             key={item.kind}
             className="sprite"
-            style={{ backgroundImage: `url(${chairItemImage(state, item)})` }}
+            style={stack(chairItemImages(state, item))}
           />
         ))}
       </div>
-      {made && <img className="made" src={iconImage(made)} alt="" />}
+      {made && <span className="made" style={stack(iconImages(made))} />}
     </>
   );
 }

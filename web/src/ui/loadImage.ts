@@ -8,3 +8,5 @@ export async function loadImage(src: string) {
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]);
 }
+
+export const loadImages = (srcs: string[]) => Promise.all(srcs.map(loadImage));

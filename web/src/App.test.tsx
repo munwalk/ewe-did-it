@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -28,6 +29,15 @@ const sheep = (n: number): Sheep => ({
   checkedInToday: false,
   wearing: [],
 });
+
+const COLOR_MEDALS = {
+  navy: 0,
+  mustard: 0,
+  green: 0,
+  pink: 3,
+  sky: 6,
+  purple: 10,
+};
 
 let view: RoomView;
 /** 이 기기에 내 양이 있는 방 */
@@ -57,6 +67,7 @@ function room(count: number, me: number | null = null, checkedIn = false) {
             fur: 0,
             unseenNews: 0,
             medals: 0,
+            colorMedals: COLOR_MEDALS,
             newMedals: [],
             firstMedals: false,
             awayFriends: [],
@@ -534,6 +545,8 @@ const closet = (change: Partial<Closet> = {}): Closet => ({
   wool: 1,
   shears: 1,
   fur: 0,
+  medals: 0,
+  colorMedals: COLOR_MEDALS,
   items: [],
   ...change,
 });
@@ -580,7 +593,7 @@ it('떠서 친구에게 선물한다', async () => {
   await userEvent.dblClick(await button('목도리 뜨기'));
   expect(await screen.findByText('겨자 목도리 완성!')).toBeTruthy();
   expect(posts('/me/knits').map(({ body }) => body)).toEqual([
-    { kind: 'scarf', color: 'mustard' },
+    { kind: 'scarf', color: 'mustard', pattern: null, accent: null },
   ]);
   await userEvent.click(await button('선물하기'));
   expect(screen.getByText('누구한테 줄까?')).toBeTruthy();
@@ -626,6 +639,104 @@ it('다 자란 털을 깎고, 옷을 입었다 벗는다', async () => {
   expect(await button('메뉴')).toBeTruthy();
 });
 
+it('색과 무늬를 골라 뜨고, 다 뜨면 서버가 준 옷을 쓴다. 뜨는 동안에는 티가 안 난다', async () => {
+  room(2, 0);
+  replies['/me/closet'] = () => json(closet({ medals: 6 }));
+  const rainbow = { id: 'k1', kind: 'scarf', color: 'rainbow' } as const;
+  replies['/me/knits'] = () =>
+    json(
+      {
+        id: 'k1',
+        closet: closet({
+          wool: 0,
+          medals: 7,
+          items: [{ ...rainbow, worn: false, giftFrom: null }],
+        }),
+      },
+      201,
+    );
+  replies['/k1/gift'] = () => json(closet({ wool: 0 }));
+  await openHut();
+
+  // 잠긴 색은 눌러도 안 골라지고 양이 알려준다
+  const purple = await button('보라, 메달 10개 모으면 열려요');
+  expect(purple.getAttribute('aria-disabled')).toBe('true');
+  await userEvent.click(purple);
+  expect(screen.getByText('메달 10개 모으면 열려!')).toBeTruthy();
+  expect(purple.getAttribute('aria-pressed')).toBe('false');
+
+  await userEvent.click(await button('분홍'));
+  expect(screen.queryByRole('group', { name: '두 번째 색' })).toBeNull();
+  await userEvent.click(await button('줄무늬'));
+  const accents = within(screen.getByRole('group', { name: '두 번째 색' }));
+  expect(
+    accents.getAllByRole('button').map((one) => one.getAttribute('aria-label')),
+  ).toEqual(['하양', '남색', '겨자', '초록', '하늘']);
+  await userEvent.click(accents.getByRole('button', { name: '하늘' }));
+
+  await userEvent.click(await button('목도리 뜨기'));
+  await waitFor(() => expect(posts('/me/knits')).toHaveLength(1));
+  expect(posts('/me/knits')[0].body).toEqual({
+    kind: 'scarf',
+    color: 'pink',
+    pattern: 'stripe',
+    accent: 'sky',
+  });
+  // 답은 벌써 왔지만 다 뜰 때까지 숨긴다
+  for (let i = 0; i < 6; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(document.body.innerHTML).not.toMatch(/rainbow|무지개/);
+  }
+  expect(
+    await screen.findByText('어? 무지개색이다!', {}, { timeout: 9000 }),
+  ).toBeTruthy();
+  expect(document.querySelector('.made')!.outerHTML).toContain('scarf_rainbow');
+  await userEvent.click(await button('선물하기'));
+  await userEvent.click(await button('양1'));
+  expect(await screen.findByText('양1에게 무지개 목도리 선물!')).toBeTruthy();
+}, 20_000);
+
+it('깔맞춤을 새로 맞추면 옷장과 들판에서 한 번씩 자랑한다', async () => {
+  calm = true;
+  room(2, 0);
+  const look = { color: 'navy', pattern: 'snow', accent: 'white' } as const;
+  const items = (['scarf', 'hat', 'socks'] as const).map((kind) => ({
+    id: kind,
+    kind,
+    ...look,
+    worn: kind !== 'scarf',
+    giftFrom: null,
+  }));
+  view.sheep[0].wearing = items.filter(({ worn }) => worn);
+  replies['/me/closet'] = () => json(closet({ items }));
+  replies['/scarf/worn'] = () => {
+    items[0].worn = true;
+    view.sheep[0].wearing = items;
+    return json(closet({ items }));
+  };
+  const visit = async () => {
+    await userEvent.click(await button('메뉴'));
+    await userEvent.click(await button(/^뜨개방/));
+    await userEvent.click(await button('내 옷장'));
+  };
+  open(`/r/${CODE}`);
+  await visit();
+  await userEvent.click(await button('남색 눈꽃 목도리, 입기'));
+  expect(await screen.findByText('깔맞춤 완성!')).toBeTruthy();
+  await userEvent.click(await button('나가기'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(await screen.findByText('깔맞춤 완성!')).toBeTruthy();
+
+  // 이미 맞춰 입고 다녀오면 말하지 않는다
+  await waitFor(() => expect(screen.queryByText('깔맞춤 완성!')).toBeNull(), {
+    timeout: 4000,
+  });
+  await visit();
+  await userEvent.click(await button('나가기'));
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(screen.queryByText('깔맞춤 완성!')).toBeNull();
+}, 20_000);
+
 const STEPS = { shear: [1, 3, 5], checkin: [10, 20, 30] };
 const seenMedals = () => posts('/badges/seen').map(({ body }) => body);
 const noContent = () => new Response(null, { status: 204 });
@@ -648,6 +759,8 @@ it('메달을 받으면 한 번 크게 알리고 배지 창으로 이어진다',
   open(`/r/${CODE}`);
   expect(await screen.findByText('은메달을 받았어요!', {}, popup)).toBeTruthy();
   expect(screen.getByText('내 양 털 깎기 3번')).toBeTruthy();
+  // 메달 3개째라 분홍이 열렸다
+  expect(screen.getByText('분홍 실이 열렸어요!')).toBeTruthy();
   expect(seenMedals()).toEqual([]);
   await userEvent.click(await button('배지 보기'));
   expect(seenMedals()).toEqual([{ tiers: { shear: 2 } }]);

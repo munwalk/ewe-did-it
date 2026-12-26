@@ -9,27 +9,37 @@ import { api, type Closet, type ClosetItem, type Sheep } from '../api';
 import type { SheepInfo } from '../sheep/info';
 import {
   COLOR_NAME,
+  isMatching,
   type Item,
-  type ItemColor,
   type ItemKind,
   itemName,
+  type ItemPattern,
   KIND_NAME,
+  PATTERN_NAME,
+  stack,
 } from '../sheep/sprites';
 import { who } from '../ui/korean';
-import { loadImage } from '../ui/loadImage';
+import { LockIcon } from '../ui/icons';
+import { loadImage, loadImages } from '../ui/loadImage';
 import { reasonOf } from '../ui/reason';
 import { useDialog } from '../ui/useDialog';
 import { REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { useOnce } from '../ui/useOnce';
 import { Chair } from './Chair';
 import {
+  accentChoices,
   canShear,
   chairImage,
+  COLORS,
   FUR_TO_SHEAR,
   furText,
-  iconImage,
+  iconImages,
+  type Look,
+  lookOf,
+  medalsFor,
+  pickColor,
   roomState,
-  spinItemImage,
+  spinItemImages,
   whyNotKnit,
   WOOL_COST,
 } from './closet';
@@ -45,7 +55,8 @@ interface HutScreenProps {
   friends: Sheep[];
   startTab: HutTab;
   onSheared: () => void;
-  onLeave: () => void;
+  /** 나갈 때 입고 있는 옷 */
+  onLeave: (wearing: Item[]) => void;
 }
 
 /** 고르기 → 뜨는 중 → 다 뜸 → 누구한테 줄지 */
@@ -56,7 +67,7 @@ type Step =
 
 const PICK: Step = { type: 'pick' };
 const KINDS: ItemKind[] = ['scarf', 'hat', 'socks'];
-const COLORS: ItemColor[] = ['navy', 'mustard', 'green'];
+const PATTERNS: (ItemPattern | null)[] = [null, 'stripe', 'snow'];
 /** 한 단계 길어지는 데 걸리는 시간. 네 번이면 다 뜬다 */
 const ROW_MS = 1050;
 const COUNTING = ['한 코, 두 코...', '슥슥슥', '조금만 더', '다 됐다!'];
@@ -66,14 +77,17 @@ const DROP_MS = 800;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function HutScreen(props: HutScreenProps) {
-  const { code, info, sheep, friends, startTab, onSheared, onLeave } = props;
-  const dialog = useDialog(onLeave);
+  const { code, info, sheep, friends, startTab, onSheared } = props;
   const calm = useMedia(REDUCED_MOTION);
   const [closet, setCloset] = useState<Closet>();
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState(startTab);
   const [kind, setKind] = useState<ItemKind>('scarf');
-  const [color, setColor] = useState<ItemColor>('mustard');
+  const [look, setLook] = useState<Look>({
+    color: 'mustard',
+    pattern: null,
+    accent: 'white',
+  });
   const [step, setStep] = useState<Step>(PICK);
   const [said, setSaid] = useState('');
   const [frame, setFrame] = useState(0);
@@ -98,7 +112,14 @@ export function HutScreen(props: HutScreenProps) {
   const state = roomState(sheep.state);
   const wearing: Item[] =
     closet?.items.filter(({ worn }) => worn) ?? sheep.wearing;
-  const picked: Item = { kind, color };
+  const onLeave = () => props.onLeave(wearing);
+  const dialog = useDialog(onLeave);
+  const picked: Item = { kind, ...lookOf(look) };
+  /** 다 뜬 옷. 고른 것과 다를 수 있어서 서버가 준 옷장에서 찾는다 */
+  const made =
+    step.type === 'made' || step.type === 'gift'
+      ? closet?.items.find(({ id }) => id === step.id)
+      : undefined;
   const busy = step.type === 'busy';
 
   const stopSpin = () => {
@@ -121,11 +142,11 @@ export function HutScreen(props: HutScreenProps) {
     spinning.current = setTimeout(() => turn(1), DROP_MS);
   };
 
-  const go = (change: { tab?: HutTab; kind?: ItemKind; color?: ItemColor }) => {
+  const go = (change: { tab?: HutTab; kind?: ItemKind; look?: Look }) => {
     if (busy) return;
     if (change.tab) setTab(change.tab);
     if (change.kind) setKind(change.kind);
-    if (change.color) setColor(change.color);
+    if (change.look) setLook(change.look);
     setStep(PICK);
     setSaid('');
   };
@@ -145,7 +166,7 @@ export function HutScreen(props: HutScreenProps) {
   const shear = () =>
     run(async () => {
       const after = await api.shear(code);
-      await loadImage(chairImage('shorn', color));
+      await loadImage(chairImage('shorn', look.color));
       setCloset(after);
       onSheared();
       setSaid('시원해! 양털 한 뭉치');
@@ -170,6 +191,9 @@ export function HutScreen(props: HutScreenProps) {
         }
       }
       const { id, closet: after } = await answer;
+      const item = after.items.find((one) => one.id === id);
+      // 다 뜬 순간에 그림이 늦게 뜨지 않게 한다
+      if (item) await loadImages(iconImages(item));
       setCloset(after);
       setStep({ type: 'made', id });
     });
@@ -177,27 +201,34 @@ export function HutScreen(props: HutScreenProps) {
   const setWorn = (item: Item & { id: string }, worn: boolean) =>
     run(async () => {
       const after = await api.setWorn(code, item.id, worn);
-      if (worn) await loadImage(spinItemImage(state, item));
+      if (worn) await loadImages(spinItemImages(state, item));
       setCloset(after);
       setTab('wear');
       setStep(PICK);
-      setSaid(worn ? '어때, 잘 어울려?' : '');
+      const matching = isMatching(after.items.filter((one) => one.worn));
+      setSaid(!worn ? '' : matching ? '깔맞춤 완성!' : '어때, 잘 어울려?');
       if (worn) showOff(item);
       else stopSpin();
     });
 
-  const gift = (id: string, friend: Sheep) =>
+  const gift = (item: ClosetItem, friend: Sheep) =>
     run(async () => {
-      setCloset(await api.gift(code, id, friend.id));
+      setCloset(await api.gift(code, item.id, friend.id));
       setStep(PICK);
-      setSaid(`${friend.nickname}에게 ${itemName(picked)} 선물!`);
+      setSaid(`${friend.nickname}에게 ${itemName(item)} 선물!`);
     });
 
   let saying = said;
   if (tab === 'knit') {
     if (step.type === 'busy') saying = COUNTING[step.length];
-    else if (step.type === 'made') saying = `${itemName(picked)} 완성!`;
-    else if (step.type === 'gift') saying = '누구한테 줄까?';
+    else if (step.type === 'made' && made) {
+      // 다 뜨고 나서 잠긴 색을 누르면 그 말을 먼저 한다
+      saying =
+        said ||
+        (made.color === 'rainbow'
+          ? '어? 무지개색이다!'
+          : `${itemName(made)} 완성!`);
+    } else if (step.type === 'gift') saying = '누구한테 줄까?';
     else if (!said && closet) {
       saying =
         closet.wool || closet.shears ? '뭐 떠볼까?' : '털이 자라면 뜰 수 있어';
@@ -220,14 +251,14 @@ export function HutScreen(props: HutScreenProps) {
           {KIND_NAME[kind]} 뜨는 중...
         </button>
       );
-    } else if (step.type === 'made') {
+    } else if (step.type === 'made' && made) {
       actions = (
         <>
           <button
             type="button"
             className="button yellow"
             disabled={pending}
-            onClick={() => void setWorn({ ...picked, id: step.id }, true)}
+            onClick={() => void setWorn(made, true)}
           >
             내가 입기
           </button>
@@ -242,14 +273,14 @@ export function HutScreen(props: HutScreenProps) {
           )}
         </>
       );
-    } else if (step.type === 'gift') {
+    } else if (step.type === 'gift' && made) {
       actions = friends.map((friend) => (
         <button
           key={friend.id}
           type="button"
           className="button yellow"
           disabled={pending}
-          onClick={() => void gift(step.id, friend)}
+          onClick={() => void gift(made, friend)}
         >
           {friend.nickname}
         </button>
@@ -288,16 +319,12 @@ export function HutScreen(props: HutScreenProps) {
             <Chair
               state={state}
               wearing={wearing}
-              color={color}
+              color={look.color}
               length={
                 step.type === 'busy' ? step.length : step === PICK ? 1 : 3
               }
               busy={busy}
-              made={
-                step.type === 'made' || step.type === 'gift'
-                  ? picked
-                  : undefined
-              }
+              made={made}
             />
           ) : (
             <Mirror
@@ -375,35 +402,86 @@ export function HutScreen(props: HutScreenProps) {
                   disabled={busy}
                   onPick={() => go({ kind: one })}
                 >
-                  <img src={iconImage({ kind: one, color })} alt="" />
+                  <ItemIcon item={{ ...picked, kind: one }} />
                   <b>{KIND_NAME[one]}</b> <small>{WOOL_COST[one]}뭉치</small>
                 </Choice>
               ))}
             </div>
             {/* 친구 이름이 두 줄이 되어도 판이 양을 가리지 않게 한다 */}
             {step.type !== 'gift' && (
-              <div className="colors">
-                {COLORS.map((one) => (
-                  <Choice
-                    key={one}
-                    on={one === color}
-                    disabled={busy}
-                    onPick={() => go({ color: one })}
+              <>
+                <div className="colors" role="group" aria-label="바탕색">
+                  {COLORS.map((one) => {
+                    const need = medalsFor(closet, one);
+                    return (
+                      <Choice
+                        key={one}
+                        className="color"
+                        on={one === look.color}
+                        disabled={busy}
+                        locked={need !== null}
+                        label={
+                          need === null
+                            ? COLOR_NAME[one]
+                            : `${COLOR_NAME[one]}, 메달 ${need}개 모으면 열려요`
+                        }
+                        onPick={() => {
+                          if (need === null) go({ look: pickColor(look, one) });
+                          else setSaid(`메달 ${need}개 모으면 열려!`);
+                        }}
+                      >
+                        <i data-color={one} />
+                        {need !== null && <LockIcon />}
+                      </Choice>
+                    );
+                  })}
+                </div>
+                <div className="tabs patterns" role="group" aria-label="무늬">
+                  {PATTERNS.map((one) => (
+                    <Choice
+                      key={one}
+                      on={one === look.pattern}
+                      disabled={busy}
+                      onPick={() => go({ look: { ...look, pattern: one } })}
+                    >
+                      {one ? PATTERN_NAME[one] : '민무늬'}
+                    </Choice>
+                  ))}
+                </div>
+                {look.pattern && (
+                  <div
+                    className="colors accents"
+                    role="group"
+                    aria-label="두 번째 색"
                   >
-                    <i data-color={one} />
-                    {COLOR_NAME[one]}
-                  </Choice>
-                ))}
-              </div>
+                    {accentChoices(closet, look.color).map((one) => (
+                      <Choice
+                        key={one}
+                        className="color"
+                        on={one === look.accent}
+                        disabled={busy}
+                        label={COLOR_NAME[one]}
+                        onPick={() => go({ look: { ...look, accent: one } })}
+                      >
+                        <i data-color={one} />
+                      </Choice>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
             <div className="hut-actions">{actions}</div>
             <div className="preload" aria-hidden="true">
-              {COLORS.map((one) => (
-                <span
-                  key={one}
-                  style={{ backgroundImage: `url(${chairImage(state, one)})` }}
-                />
-              ))}
+              {COLORS.filter((one) => medalsFor(closet, one) === null).map(
+                (one) => (
+                  <span
+                    key={one}
+                    style={{
+                      backgroundImage: `url(${chairImage(state, one)})`,
+                    }}
+                  />
+                ),
+              )}
             </div>
           </>
         ) : closet.items.length === 0 ? (
@@ -436,6 +514,10 @@ export function HutScreen(props: HutScreenProps) {
   );
 }
 
+const ItemIcon = ({ item }: { item: Item }) => (
+  <span className="item-icon" style={stack(iconImages(item))} />
+);
+
 function OwnedItem(props: {
   item: ClosetItem;
   disabled: boolean;
@@ -450,7 +532,7 @@ function OwnedItem(props: {
       label={`${itemName(item)}, ${item.worn ? '입는 중' : '입기'}`}
       onPick={onPick}
     >
-      <img src={iconImage(item)} alt="" />
+      <ItemIcon item={item} />
       <b>{item.worn ? '입는 중' : '입기'}</b>
       <small>
         {item.giftFrom === null ? '내가 뜸' : `${who(item.giftFrom)} 떠줌`}
@@ -462,12 +544,15 @@ function OwnedItem(props: {
 function Choice(props: {
   on: boolean;
   disabled?: boolean;
+  /** 못 고르지만 누르면 이유를 말한다 */
+  locked?: boolean;
   className?: string;
   label?: string;
   onPick: () => void;
   children: ReactNode;
 }) {
-  const { on, disabled, className = '', label, onPick, children } = props;
+  const { on, disabled, locked, className = '' } = props;
+  const { label, onPick, children } = props;
   return (
     <button
       type="button"
@@ -475,6 +560,7 @@ function Choice(props: {
       aria-pressed={on}
       aria-label={label}
       disabled={disabled}
+      aria-disabled={locked}
       onClick={onPick}
     >
       {children}

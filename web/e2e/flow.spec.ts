@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { addHistory, addSheep, enter, seedRoom } from './seed';
+import { addHistory, addSheep, dress, enter, seedRoom } from './seed';
 import { test } from './test';
 
 const SHOTS = 'screenshots';
@@ -315,7 +315,97 @@ for (const [name, width, height] of [
     ).toBe(true);
     await page.screenshot({ path: `${SHOTS}/gift-${width}x${height}.png` });
     await page.getByRole('button', { name: '민수1', exact: true }).click();
-    await expect(page.getByText('민수1에게 겨자 목도리 선물!')).toBeVisible();
+    // 가끔 무지개가 나온다
+    await expect(
+      page.getByText(/^민수1에게 (겨자|무지개) 목도리 선물!$/),
+    ).toBeVisible();
     await expect(page.getByText('양털 0뭉치')).toBeVisible();
   });
 }
+
+for (const [width, height] of [
+  [390, 844],
+  [375, 667],
+  [375, 568],
+]) {
+  test(`두 번째 색까지 골라도 얼굴과 뜨기 버튼이 다 보인다 ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // 흔들의자가 흔들리면 얼굴 자리를 잴 수 없다
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const room = await seedRoom(2);
+    // 털 깎기 5번이면 메달 3개라 분홍이 열린다
+    await addHistory(room.code, { checkins: 35, shears: 5 });
+    await enter(page, room);
+    await page.goto(`/r/${room.code}`);
+    await openHut(page);
+    await page.getByRole('button', { name: '분홍', exact: true }).click();
+    await page.getByRole('button', { name: '눈꽃' }).click();
+    const accents = page.getByRole('group', { name: '두 번째 색' });
+    await accents.getByRole('button', { name: '남색' }).click();
+
+    for (const color of await page.locator('.color').all()) {
+      const box = (await color.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    const knit = page.getByRole('button', { name: '목도리 뜨기' });
+    await expect(knit).toBeInViewport({ ratio: 1 });
+    const chair = (await page.locator('.chair').boundingBox())!;
+    const panel = (await page.locator('.hut-panel').boundingBox())!;
+    // 턱은 의자 그림의 위에서 39%쯤에 있다
+    expect(panel.y).toBeGreaterThan(chair.y + chair.height * 0.39 - 6);
+    await page.screenshot({ path: `${SHOTS}/knit-${width}x${height}.png` });
+
+    const sent = page.waitForRequest((request) =>
+      request.url().endsWith('/me/knits'),
+    );
+    await knit.click();
+    expect((await sent).postDataJSON()).toEqual({
+      kind: 'scarf',
+      color: 'pink',
+      pattern: 'snow',
+      accent: 'navy',
+    });
+    // 가끔 무지개가 나온다
+    await expect(
+      page.getByText(/^(분홍 남색 눈꽃 목도리 완성!|어\? 무지개색이다!)$/),
+    ).toBeVisible();
+  });
+}
+
+test('깔맞춤을 맞추면 옷장과 들판에서 자랑한다', async ({ page }) => {
+  const room = await seedRoom(2);
+  await page.addInitScript(() => localStorage.setItem('ewe:held', '1'));
+  const look = { color: 'navy', pattern: 'stripe', accent: 'mustard' };
+  await dress(room.code, [
+    { kind: 'socks', ...look },
+    { kind: 'hat', ...look },
+    { kind: 'scarf', ...look, worn: false },
+  ]);
+  await addHistory(room.code, { checkins: 7, shears: 1 });
+  await enter(page, room);
+  await page.goto(`/r/${room.code}`);
+  await openHut(page);
+  await page.getByRole('button', { name: '내 옷장' }).click();
+  await page.getByRole('button', { name: '남색 겨자 줄무늬 목도리' }).click();
+  await expect(page.getByText('깔맞춤 완성!')).toBeVisible();
+  await page.getByRole('button', { name: '나가기' }).click();
+  await expect(
+    page.locator('.bubble', { hasText: '깔맞춤 완성!' }),
+  ).toBeVisible();
+
+  // 바탕과 무늬가 같은 요소에 있어서 자세가 바뀌어도 어긋나지 않는다
+  const layers = await page
+    .getByRole('button', { name: /^내 양/ })
+    .locator('.sprite')
+    .evaluateAll((sprites) =>
+      sprites.map((one) => getComputedStyle(one).backgroundImage),
+    );
+  expect(layers).toHaveLength(4);
+  for (const [i, kind] of ['socks', 'scarf', 'hat'].entries()) {
+    expect(layers[i + 1]).toMatch(
+      new RegExp(`${kind}\\S*_stripe-mustard.*${kind}\\S*_solid-navy`),
+    );
+  }
+});

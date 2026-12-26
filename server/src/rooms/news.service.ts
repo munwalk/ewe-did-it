@@ -47,14 +47,20 @@ export class NewsService {
         at: createdAt,
         item: { id, from: washer, seen: seenAt !== null, knit: null },
       })),
-      ...gifts.map(({ id, maker, giftedAt, seenAt, kind, color, worn }) => ({
+      ...gifts.map(({ id, maker, giftedAt, seenAt, ...knit }) => ({
         on: todayInSeoul(giftedAt!),
         at: giftedAt!,
         item: {
           id,
           from: maker,
           seen: seenAt !== null,
-          knit: { kind, color, worn },
+          knit: {
+            kind: knit.kind,
+            color: knit.color,
+            pattern: knit.pattern,
+            accent: knit.accent,
+            worn: knit.worn,
+          },
         },
       })),
     ];

@@ -19,11 +19,13 @@ import { MedalPopup } from '../badges/MedalPopup';
 import { useNewMedals } from '../badges/useNewMedals';
 import { usePlays } from '../badges/usePlays';
 import { BathScreen, type Bather } from '../bath/BathScreen';
+import { openedColors } from '../hut/closet';
 import { HutScreen, type HutTab } from '../hut/HutScreen';
 import { Meadow } from '../meadow/Meadow';
 import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
+import { isNewMatching } from '../sheep/sprites';
 import { counted, who } from '../ui/korean';
 import { isTrouble, reasonOf } from '../ui/reason';
 import { ShareButton } from '../ui/ShareButton';
@@ -308,7 +310,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   );
 
   // 메달은 취소할 수 있는 시간과 축하가 끝난 다음에 보여준다
-  const [medals, closeMedals] = useNewMedals(
+  const [medals, closeMedals, medalCount] = useNewMedals(
     code,
     stage,
     me,
@@ -460,6 +462,15 @@ export function MeadowScreen(props: MeadowScreenProps) {
       {medals && !covered && !sheet && (
         <MedalPopup
           medals={medals}
+          opened={
+            me
+              ? openedColors(
+                  me.colorMedals,
+                  medalCount - medals.length,
+                  medalCount,
+                )
+              : []
+          }
           onShowAll={() => {
             setBadge(medals.at(-1)!.key);
             closeMedals();
@@ -500,8 +511,11 @@ export function MeadowScreen(props: MeadowScreenProps) {
           friends={view.sheep.filter(({ id }) => id !== mySheep.id)}
           startTab={hut}
           onSheared={() => change((now) => changeMine(now, { state: 'shorn' }))}
-          onLeave={() => {
+          onLeave={(wearing) => {
             setHut(undefined);
+            // 들판에 나올 때부터 새 옷을 입고 있다
+            change((now) => changeMine(now, { wearing }));
+            if (isNewMatching(mySheep.wearing, wearing)) stage.showMatching();
             void load();
           }}
         />

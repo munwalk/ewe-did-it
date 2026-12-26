@@ -1,4 +1,5 @@
 import type { Play, Sheep } from '../api';
+import { isMatching } from '../sheep/sprites';
 import { Flock } from './flock';
 import { isDirty, type Layout, type Place, UNIT } from './geometry';
 import { type DropThing, Hand, type Point } from './hand';
@@ -204,7 +205,12 @@ export class Stage {
         id,
         this.alreadyWashed(sheep)
           ? '아까 고마웠어'
-          : this.lines.next(mine, 'tap', sheep.state),
+          : this.lines.next(
+              mine,
+              'tap',
+              sheep.state,
+              isMatching(sheep.wearing),
+            ),
       );
     });
   }
@@ -248,6 +254,17 @@ export class Stage {
     this.move(me, 'puff');
     this.say(me, '오늘은 끝!', 2000);
     this.hopFriends();
+  }
+
+  /** 뜨개방에서 깔맞춤을 새로 맞추고 나왔다 */
+  showMatching() {
+    const me = this.input?.myId;
+    if (!me) return;
+    this.after(250, () => {
+      this.move(me, 'hop');
+      this.say(me, '깔맞춤 완성!', 2200);
+    });
+    this.after(1000, () => this.move(me, 'hop'));
   }
 
   /** 방금 한 인증을 취소했다 */

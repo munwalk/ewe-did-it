@@ -4,6 +4,7 @@
 - `docs/screens.md` 화면과 자리, `docs/roaming.md` 돌아다니기, `docs/petting.md` 쓰다듬기, `docs/badges.md` 배지
 - `docs/extra.md` 처음, 빈 화면, 떠날 때, 문제가 생겼을 때 (`screens.md`보다 우선)
 - `docs/schedule.md` 하는 요일 고르기 (`screens.md`, `extra.md`보다 우선)
+- `docs/knit-looks.md` 뜨개 옷의 색, 무늬, 무지개, 깔맞춤 (뜨개는 `screens.md`보다 우선)
 - `docs/lines.json` 양이 하는 말, `docs/BUILD.md` 만드는 순서
 
 ## 흐름
@@ -76,7 +77,13 @@
 | 모자 `hat` | 2뭉치 |
 | 양말 `socks` | 3뭉치 |
 
-- 색은 남색 `navy`, 겨자 `mustard`, 초록 `green`
+- 색은 남색 `navy`, 겨자 `mustard`, 초록 `green`은 처음부터, 분홍 `pink`은 메달 3개, 하늘 `sky`은 6개, 보라 `purple`은 10개부터 쓴다
+- 열린 색은 저장하지 않고 받은 메달 수로 계산한다. 메달이 줄면 다시 잠기고, 이미 뜬 옷은 그대로다. 안 열린 색으로 뜨면 `COLOR_LOCKED`
+- 무늬는 민무늬, 줄무늬 `stripe`, 눈꽃 `snow`. 처음부터 다 쓰고 양털은 똑같이 든다
+- 무늬가 있으면 두 번째 색 `accent`를 고른다. 하양 `white`이나 열린 색이고 바탕색과 같을 수 없다. 하양은 두 번째 색으로만 쓴다. 민무늬면 `pattern`과 `accent`가 둘 다 null
+- 뜰 때 8번에 1번은 고른 것 대신 무지개 `rainbow`(민무늬)가 된다. 마지막으로 뜬 7벌에 무지개가 없으면 이번에는 꼭 무지개다. 7벌보다 적게 떴으면 확률로만 정한다
+- 무지개는 서버가 양을 잠근 다음에 정한다. 직접 고를 수 없고, 다 뜨기 전에는 화면에 티를 내지 않는다
+- 깔맞춤: 목도리, 모자, 양말을 다 입었고 색, 무늬, 두 번째 색이 모두 같을 때. 저장하지 않고 화면에서 계산한다
 - 남은 양털 = 깎은 수 - 내가 뜬 아이템의 양털 합. 따로 저장하지 않는다
 - 뜬 직후에는 옷장에 들어간다. 입힐지 선물할지는 그다음에 고른다
 - 종류마다 하나씩만 입을 수 있다. 셋을 함께 입을 수 있다
@@ -132,8 +139,9 @@
   - (sheep_id, washed_on) 유니크
 - `shears` id, sheep_id, sheared_on(date), created_at
   - (sheep_id, sheared_on) 유니크
-- `knits` id, maker_id, owner_id, kind, color, worn, gifted_at, seen_at, created_at
+- `knits` id, maker_id, owner_id, kind, color, pattern, accent, worn, gifted_at, seen_at, created_at
   - `worn = true`인 것만 (owner_id, kind) 유니크 (부분 유니크 인덱스)
+  - `pattern`과 `accent`는 둘 다 있거나 둘 다 없다 (체크 제약). 무늬가 생기기 전에 뜬 옷은 둘 다 null
 - `plays` id, sheep_id, kind(`pet`, `shake`), done_on(date), created_at
   - (sheep_id, kind, done_on) 유니크
 
@@ -161,8 +169,8 @@
 | `POST /api/rooms/:code/me/news/seen` | 소식 읽음 처리 (본 소식의 `ids`) |
 | `POST /api/rooms/:code/recover` | 토큰으로 쿠키 되살리기 (`token`, `replace`) |
 | `POST /api/rooms/:code/me/shear` | 털 깎기 |
-| `GET /api/rooms/:code/me/closet` | 남은 양털, 깎은 수, 털 칸, 내 아이템 |
-| `POST /api/rooms/:code/me/knits` | 뜨기 (kind, color) |
+| `GET /api/rooms/:code/me/closet` | 남은 양털, 깎은 수, 털 칸, 내 아이템, 메달 수(`medals`), 색마다 필요한 메달 수(`colorMedals`) |
+| `POST /api/rooms/:code/me/knits` | 뜨기 (`kind`, `color`, `pattern`, `accent`). `pattern`과 `accent`가 없으면 민무늬. 나온 옷은 고른 것과 다를 수 있으니 응답의 옷장에서 `id`로 찾는다 |
 | `POST /api/rooms/:code/me/knits/:id/gift` | 선물하기 (받을 양 id) |
 | `PUT /api/rooms/:code/me/knits/:id/worn` | 입기, 벗기 |
 | `GET /api/rooms/:code/me/badges` | 배지마다 횟수, 기준 셋, 받은 단계 |
@@ -170,13 +178,13 @@
 | `POST /api/rooms/:code/me/plays` | 쓰다듬기, 흔들기 (`kind`). 오늘 이미 했어도 성공 |
 
 - 털 깎기, 선물하기, 입기는 바뀐 옷장을 돌려준다. 뜨기는 새 아이템 `id`와 옷장(`closet`)
-- 거절하는 이유: `NOT_FLUFFY`, `NOT_ENOUGH_FUR`, `ALREADY_SHEARED`, `NOT_ENOUGH_WOOL`, `KNIT_NOT_FOUND`, `CANNOT_GIFT`
+- 거절하는 이유: `NOT_FLUFFY`, `NOT_ENOUGH_FUR`, `ALREADY_SHEARED`, `NOT_ENOUGH_WOOL`, `COLOR_LOCKED`, `KNIT_NOT_FOUND`, `CANNOT_GIFT`
 
 ### 방 보기
 - 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
 - 상태는 서버에서 계산해서 준다. 털 깎은 날은 `shorn`
-- 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 하는 요일(`days`), 오늘이 쉬는 날인지(`restingToday`), 입은 옷(`wearing`: kind, color)
-- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days)
+- 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 하는 요일(`days`), 오늘이 쉬는 날인지(`restingToday`), 입은 옷(`wearing`: kind, color, pattern, accent)
+- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 색마다 필요한 메달 수(`colorMedals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days)
 - `today`: 서버가 정한 오늘 날짜. `untilTomorrow`: 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다
 - `resting`: 쉬던 내 양이 아직 못 돌아왔으면 이름과 이유(`ROOM_FULL`, `NICKNAME_TAKEN`). 이때 `me`는 `null`이다. 쉬는 양으로 다른 요청을 하면 `RESTING`
 - 옷을 누가 떴는지는 옷장에서만 보여준다
@@ -234,7 +242,8 @@ IP마다 센다. Render에서는 `cf-connecting-ip`를 쓴다. 넘으면 `TOO_MA
 - 양 이미지 위에 같은 크기, 같은 위치로 `양 → 양말 → 목도리 → 모자` 순서로 겹친다
 - 상태마다 자세가 달라서 `items/{상태}/`에서 맞는 그림을 쓴다
 - 욕탕에서는 아이템을 그리지 않는다. 이름은 양 바로 위, 옷 아래에 그려서 목도리를 하면 자연스럽게 가려진다
-- 자세한 경로는 `sheep.json`의 `itemPaths`
+- 무늬 옷은 `solid-{color}` 위에 `{pattern}-{accent}`를 겹친 두 장이다. 민무늬와 무지개는 `{color}` 한 장
+- 자세한 경로는 `sheep.json`의 `itemPaths`. 색 자리에 위 이름을 넣는다
 
 ### 움직임
 - 가만히 있을 때 숨쉬기, 깜빡임, 귀 털기는 `docs/motion.css`를 쓴다

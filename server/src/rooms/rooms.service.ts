@@ -5,6 +5,7 @@ import { fromDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACTIVE } from '../sheep/active.js';
 import { canRest, daysAway } from '../sheep/away-rule.js';
+import { COLOR_MEDALS, ITEM_SELECT } from '../sheep/knit-rule.js';
 import { isRestingToday } from '../sheep/schedule-rule.js';
 import { type DateString, msUntilTomorrow } from '../sheep/seoul-date.js';
 import { getFur } from '../sheep/shear-rule.js';
@@ -76,7 +77,7 @@ export class RoomsService {
           take: 1,
           select: { shearedOn: true },
         },
-        knits: { where: { worn: true }, select: { kind: true, color: true } },
+        knits: { where: { worn: true }, select: ITEM_SELECT },
       },
     });
 
@@ -160,6 +161,8 @@ export class RoomsService {
       fur: getFur(checkins, shears),
       unseenNews,
       ...medals,
+      /** 색마다 필요한 메달 수. 메달을 받아 새 색이 열렸는지 볼 때 쓴다 */
+      colorMedals: COLOR_MEDALS,
       /** 방을 안 연 지 7일이 넘어서 쉬게 할 수 있는 친구 */
       awayFriends,
     };

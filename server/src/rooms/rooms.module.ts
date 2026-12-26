@@ -3,6 +3,7 @@ import { APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ApiException } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { Dice } from '../common/dice.js';
 import { BadgesService } from '../badges/badges.service.js';
 import { KnitsService } from '../knits/knits.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -25,6 +26,7 @@ import { RoomsService } from './rooms.service.js';
   controllers: [RoomsController, MeController, MyRoomsController],
   providers: [
     Clock,
+    Dice,
     BadgesService,
     KnitsService,
     MemberService,

@@ -1,5 +1,6 @@
 import {
   type BadgeCounts,
+  countMedals,
   getNewMedals,
   getTier,
   mergeSeen,
@@ -45,4 +46,9 @@ it('안 받은 메달은 봤다고 할 수 없고, 본 것은 줄지 않는다',
   expect(mergeSeen(counts, { knit: 2 }, { checkin: 3, knit: 1 })).toMatchObject(
     { checkin: 1, knit: 2, gift: 0 },
   );
+});
+
+it('메달 수는 배지마다 받은 단계를 더한 것이다', () => {
+  expect(countMedals(none)).toBe(0);
+  expect(countMedals({ ...none, checkin: 21, knit: 5, gift: 1 })).toBe(6);
 });

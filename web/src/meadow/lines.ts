@@ -18,6 +18,8 @@ export const ANSWER: Record<SheepState, string> = {
 };
 
 export const WASHED = lines.washed;
+/** 셋을 맞춰 입은 깨끗한 양의 자랑 */
+export const MATCHING = '오늘 깔맞춤이야';
 
 export const rubLine = (mine: boolean, state: SheepState, long: boolean) =>
   lines[mine ? 'me' : 'fr'].rub[state][long ? 1 : 0];
@@ -36,6 +38,7 @@ export class Lines {
     mine: boolean,
     when: 'tap' | 'held' | 'shake' | 'down',
     state: SheepState,
+    matching = false,
   ) {
     const said = lines[mine ? 'me' : 'fr'];
     const choices =
@@ -44,8 +47,12 @@ export class Lines {
         : when === 'tap'
           ? said.tap[state]
           : said[when][moodOf(state)];
+    const all =
+      matching && when === 'tap' && moodOf(state) === 'clean'
+        ? [...choices, MATCHING]
+        : choices;
     const turn = this.turns.get(choices) ?? 0;
     this.turns.set(choices, turn + 1);
-    return choices[turn % choices.length];
+    return all[turn % all.length];
   }
 }

@@ -22,6 +22,7 @@ const API_ERRORS = {
   NOT_FLUFFY: [409, '뽀송할 때만 깎을 수 있어요'],
   NOT_ENOUGH_FUR: [409, '털이 아직 덜 자랐어요'],
   NOT_ENOUGH_WOOL: [409, '양털이 모자라요'],
+  COLOR_LOCKED: [409, '아직 안 열린 색이에요'],
   KNIT_NOT_FOUND: [404, '내 옷장에 없는 옷이에요'],
   CANNOT_GIFT: [409, '선물 받은 옷은 다시 줄 수 없어요'],
   TOO_MANY_REQUESTS: [429, '너무 빨라요. 조금 쉬었다 해 주세요'],

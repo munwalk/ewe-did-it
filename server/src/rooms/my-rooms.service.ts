@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { fromDbDate, toDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ITEM_SELECT } from '../sheep/knit-rule.js';
 import { isRestingToday } from '../sheep/schedule-rule.js';
 import type { DateString } from '../sheep/seoul-date.js';
 import { getMissedDays, getSheepLook } from '../sheep/sheep-state.js';
@@ -27,7 +28,7 @@ export class MyRoomsService {
         room: { select: { code: true, name: true } },
         checkins: { where: { doneOn: toDbDate(today) }, select: { id: true } },
         shears: { orderBy: { shearedOn: 'desc' }, take: 1 },
-        knits: { where: { worn: true }, select: { kind: true, color: true } },
+        knits: { where: { worn: true }, select: ITEM_SELECT },
       },
     });
     return mine
