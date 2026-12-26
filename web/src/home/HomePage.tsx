@@ -1,7 +1,8 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { api, type MyRoom, type SheepState } from '../api';
 import { Backdrop } from '../season/Backdrop';
+import { Falling, headOf } from '../season/Falling';
 import { loadSheepInfo, type SheepInfo } from '../sheep/info';
 import { SheepSprite } from '../sheep/SheepSprite';
 import type { Item, SpritePose } from '../sheep/sprites';
@@ -132,12 +133,18 @@ export function HomePage() {
   // 목록이 있는지 알기 전에는 지나가는 양만 보여준다
   const standing = mine === undefined ? [] : mine ? ABOVE_ROOMS : STANDING;
 
+  // 나비는 뽀송한 양의 머리에 앉는다
+  const fluffy = useRef<HTMLDivElement>(null);
+
   if (making) return <MakeRoom onBack={() => setMaking(false)} />;
 
   return (
     <main className="screen home">
       <div className="scene">
         <Backdrop home />
+        <Falling
+          perch={() => fluffy.current && headOf(fluffy.current, false)}
+        />
         <div
           className="home-lane"
           style={WALKER.place as unknown as CSSProperties}
@@ -149,6 +156,7 @@ export function HomePage() {
         {standing.map(({ state, wearing, place }, i) => (
           <div
             key={state}
+            ref={state === 'fluffy' ? fluffy : undefined}
             className="home-sheep"
             style={
               { ...place, animationDelay: `${-i}s` } as unknown as CSSProperties

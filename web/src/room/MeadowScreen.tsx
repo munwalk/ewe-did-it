@@ -365,7 +365,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   if (openSettings) {
     menu.push({
       name: '설정',
-      note: '이름, 목표, 요일, 되찾기 링크',
+      note: '이름, 목표, 요일, 배경, 되찾기 링크',
       onOpen: openSettings,
     });
   }

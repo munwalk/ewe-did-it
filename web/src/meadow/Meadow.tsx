@@ -16,6 +16,7 @@ import { meadowImages, type SpritePose } from '../sheep/sprites';
 import type { Actor } from './flock';
 import { UNIT } from './geometry';
 import { Backdrop } from '../season/Backdrop';
+import { Falling, headOf } from '../season/Falling';
 import { useSky } from '../season/SkyProvider';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { daysText } from '../room/days';
@@ -153,9 +154,21 @@ export function Meadow(props: MeadowProps) {
     ),
   );
 
+  /** 나비가 앉을 내 양의 머리. 가만히 서 있을 때만 앉는다 */
+  const myHead = () => {
+    const box = scene.current?.querySelector('.actor[data-mine="true"]');
+    const mine = shown.find(({ one }) => one.id === myId);
+    if (!box || !mine || !stage.isStill(mine.one.id)) return null;
+    const hat = mine.one.wearing.some(({ kind }) => kind === 'hat');
+    return headOf(box, hat, mine.actor.flipped);
+  };
+
   return (
     <div className="scene" ref={scene}>
       <Backdrop />
+      {!covered && (
+        <Falling perch={myHead} onSit={() => stage.butterflySat()} />
+      )}
       <div className="preload" aria-hidden="true">
         {[...images].map((src) => (
           <span key={src} style={{ backgroundImage: `url(${src})` }} />
@@ -273,6 +286,7 @@ function MeadowSheep(props: {
       )}
       <div
         className="actor"
+        data-mine={mine}
         style={{
           ...place,
           transform: `${place.transform} scale(${size})`,

@@ -1,5 +1,15 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { api, type SavedProfile, type Sheep } from '../api';
+import { BACKDROPS, SEASON_NAME, thumbImage } from '../season/backdrops';
+import { BackdropSheet } from '../season/BackdropSheet';
+import { useSky } from '../season/SkyProvider';
+import { NextIcon } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
 import { TextField } from '../ui/TextField';
 import { useOnce } from '../ui/useOnce';
@@ -24,6 +34,12 @@ export function SettingsSheet(props: SettingsSheetProps) {
   const [days, setDays] = useState(sheep.days);
   const [error, setError] = useState('');
   const [link, setLink] = useState<string>();
+  // 고치던 이름과 목표가 남아 있게 이 안에서 창만 바꾼다
+  const [picking, setPicking] = useState(false);
+  const { season, choice } = useSky();
+  const look = choice.looks[season];
+  const row = useRef<HTMLButtonElement>(null);
+  const picked = useRef(false);
 
   // 누른 다음에 받으면 아이폰이 복사를 막아서 미리 받아둔다
   useEffect(() => {
@@ -59,6 +75,14 @@ export function SettingsSheet(props: SettingsSheetProps) {
     }, [code, sheep, nickname, goal, days, onSaved, onClose]),
   );
 
+  // 배경 창에서 돌아오면 누르던 줄로 돌아온다
+  useEffect(() => {
+    if (!picking && picked.current) row.current?.focus();
+    picked.current = picking;
+  }, [picking]);
+
+  if (picking) return <BackdropSheet onClose={() => setPicking(false)} />;
+
   return (
     <Sheet title="설정" onDismiss={onClose}>
       <form
@@ -89,6 +113,21 @@ export function SettingsSheet(props: SettingsSheetProps) {
         >
           {error || dayNote(days)}
         </p>
+        <button
+          ref={row}
+          type="button"
+          className="backdrop-row"
+          onClick={() => setPicking(true)}
+        >
+          <img src={thumbImage(season, look)} alt="" />
+          <span>
+            <b>배경</b>
+            <small>
+              {SEASON_NAME[season]}, {BACKDROPS[season][look].name}
+            </small>
+          </span>
+          <NextIcon />
+        </button>
         <RecoveryLink link={link}>
           <b>내 양 되찾기 링크</b>
           <br />

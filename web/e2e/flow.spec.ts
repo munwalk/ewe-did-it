@@ -154,13 +154,16 @@ test('톡, 문지르기, 들기, 놓기', async ({ page }) => {
   await expect(page.getByText('왔어?')).toBeVisible();
 
   const from = await back(mine);
-  await page.mouse.move(from.x, from.y);
-  // 280ms 안에 움직여야 문지르기라서 기다리지 않고 이어서 보낸다
-  await Promise.all([
-    page.mouse.down(),
-    page.mouse.move(from.x + 30, from.y, { steps: 4 }),
-  ]);
-  await expect(page.getByText('거기 좋아~')).toBeVisible();
+  // 280ms 안에 움직여야 문지르기라서 기다리지 않고 이어서 보낸다. 늦었으면 떼고 다시 한다
+  await expect(async () => {
+    await page.mouse.up();
+    await page.mouse.move(from.x, from.y);
+    await Promise.all([
+      page.mouse.down(),
+      page.mouse.move(from.x + 30, from.y, { steps: 4 }),
+    ]);
+    await expect(page.getByText('거기 좋아~')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await expect(mine.locator('.sprite-pet').first()).toBeVisible();
   await page.mouse.up();
   await expect(mine.locator('.sprite-pet')).toHaveCount(0);

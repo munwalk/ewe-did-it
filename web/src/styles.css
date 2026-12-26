@@ -138,6 +138,21 @@ h1 {
   pointer-events: none;
 }
 
+/* 날리는 꽃잎과 눈. 양 뒤에 한 겹, 앞에 한 겹이고 말풍선과 글자보다는 뒤다 */
+.falling {
+  position: absolute;
+  top: var(--cut);
+  left: 50%;
+  width: var(--column);
+  height: max(100dvh, var(--scene-height) - var(--cut));
+  margin-left: calc(var(--column) / -2);
+  pointer-events: none;
+}
+
+.falling.front {
+  z-index: 135;
+}
+
 .backdrop > span {
   position: absolute;
   inset: 0;
@@ -1042,6 +1057,11 @@ h1 {
   background: rgb(27 39 11 / 28%);
 }
 
+/* 뒤의 들판을 보면서 고른다 */
+.sheet[data-clear='true']::backdrop {
+  background: transparent;
+}
+
 @keyframes rise {
   from {
     transform: translateY(40px);
@@ -1167,6 +1187,97 @@ h1 {
 .day[aria-pressed='true'] {
   background: var(--red);
   color: #fff;
+}
+
+/* ---------- 배경 고르기 ---------- */
+
+.backdrop-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--sand);
+  text-align: left;
+  cursor: pointer;
+}
+
+.backdrop-row img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.backdrop-row span {
+  display: grid;
+  flex: 1;
+  line-height: 1.4;
+}
+
+.backdrop-row b {
+  font-size: 15px;
+}
+
+.backdrop-row small {
+  font-size: 14px;
+}
+
+.card-head + .tabs {
+  margin-top: 12px;
+}
+
+.looks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.look {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: var(--sand);
+  cursor: pointer;
+}
+
+.look img {
+  display: block;
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+}
+
+.look span {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 46px;
+  padding: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.look[aria-pressed='true'] {
+  background: var(--yellow);
+}
+
+.amounts {
+  margin-top: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.amounts .tabs {
+  margin-top: 6px;
 }
 
 .recovery {

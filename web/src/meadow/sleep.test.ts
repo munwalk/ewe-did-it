@@ -267,3 +267,21 @@ it.each([
     expect(moved).toBeGreaterThan(300);
   },
 );
+
+it('나비는 가만히 서 있는 양에게만 앉고, 양은 가끔 말한다', () => {
+  open([sheep('me'), sheep('a', { state: 'sulky' })]);
+  expect(stage.isStill('me')).toBe(true);
+  expect(stage.isStill('a')).toBe(false);
+  expect(stage.isStill('없는 양')).toBe(false);
+
+  stage.butterflySat(0.9);
+  expect(said('me')).toBeUndefined();
+  stage.butterflySat(0.1);
+  expect(said('me')).toBe('앗, 나비다');
+  vi.advanceTimersByTime(2000);
+  expect(said('me')).toBe('가만히 있어야지...');
+
+  stage.hand.down('me', back('me'));
+  vi.advanceTimersByTime(600);
+  expect(stage.isStill('me')).toBe(false);
+});

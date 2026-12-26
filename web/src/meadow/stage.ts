@@ -167,6 +167,19 @@ export class Stage {
     );
   }
 
+  /** 나비가 앉을 수 있게 가만히 서 있다 */
+  isStill(id: string): boolean {
+    const actor = this.flock.find(id);
+    return (
+      actor !== undefined &&
+      actor.state !== 'sulky' &&
+      !actor.busy &&
+      !this.touched.has(id) &&
+      actor.pose.type === 'stand' &&
+      actor.path.ms === 0
+    );
+  }
+
   private wantsSleep(id: string) {
     return (
       this.flock.find(id)?.sleepy === true &&
@@ -387,6 +400,16 @@ export class Stage {
       });
       this.after(900 + i * 130, () => this.move(id, 'hop'));
       this.after(1800, () => this.move(id, 'hop'));
+    });
+  }
+
+  /** 내 양 머리에 나비가 앉았다. 세 번에 한 번쯤 말한다 */
+  butterflySat(random = Math.random()) {
+    const me = this.input?.myId;
+    if (!me || random * 3 >= 1 || this.says.has(me)) return;
+    this.say(me, '앗, 나비다', 1600);
+    this.after(1900, () => {
+      if (this.isStill(me)) this.say(me, '가만히 있어야지...', 1800);
     });
   }
 
