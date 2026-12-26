@@ -9,9 +9,10 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { ApiException } from '../common/api-error.js';
+import { ClientThrottlerGuard } from '../common/client-throttler.guard.js';
 import { Clock } from '../common/clock.js';
 import { PresenceService } from '../sheep/presence.service.js';
 import { todayInSeoul } from '../sheep/seoul-date.js';
@@ -43,7 +44,7 @@ export class RoomsController {
   ) {}
 
   @Post()
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(ClientThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60 * MINUTE } })
   async create(@Body({ schema: createRoomSchema }) { name }: CreateRoomInput) {
     return this.rooms.create(name);
@@ -78,7 +79,7 @@ export class RoomsController {
   }
 
   @Post(':code/sheep')
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(ClientThrottlerGuard)
   @Throttle({ default: { limit: 30, ttl: 10 * MINUTE } })
   async join(
     @Param('code') code: string,
@@ -104,7 +105,7 @@ export class RoomsController {
 
   @Post(':code/recover')
   @HttpCode(200)
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(ClientThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 10 * MINUTE } })
   async recover(
     @Param('code') code: string,

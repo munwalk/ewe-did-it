@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { Medal } from '../api';
 import { useDialog, useDismissOutside } from '../ui/useDialog';
 import { BADGES, medalName } from './badge';
@@ -14,6 +15,9 @@ interface MedalPopupProps {
 export function MedalPopup({ medals, onShowAll, onClose }: MedalPopupProps) {
   const dialog = useDialog(onClose);
   useDismissOutside(dialog.ref, onClose);
+  const good = useRef<HTMLButtonElement>(null);
+  // 창은 첫 번째 버튼에 초점을 준다. 열린 다음에 옮긴다
+  useLayoutEffect(() => good.current?.focus(), []);
   // 여러 개면 가장 좋은 메달을 보여준다
   const best = medals.reduce((a, b) => (b.tier > a.tier ? b : a));
   const { rule, unit } = BADGES[best.key];
@@ -38,7 +42,12 @@ export function MedalPopup({ medals, onShowAll, onClose }: MedalPopupProps) {
         <button type="button" className="button" onClick={onShowAll}>
           배지 보기
         </button>
-        <button type="button" className="button primary" onClick={onClose}>
+        <button
+          ref={good}
+          type="button"
+          className="button primary"
+          onClick={onClose}
+        >
           좋아!
         </button>
       </div>

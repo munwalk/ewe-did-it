@@ -7,7 +7,13 @@ export type Tx = Prisma.TransactionClient;
 export const inTransaction = <T>(
   prisma: PrismaService,
   run: (tx: Tx) => Promise<T>,
-) => prisma.$transaction(run, { isolationLevel: 'ReadCommitted' });
+) =>
+  prisma.$transaction(run, {
+    isolationLevel: 'ReadCommitted',
+    // 쉬고 있던 무료 DB가 깨어나는 데 몇 초 걸린다
+    maxWait: 10_000,
+    timeout: 10_000,
+  });
 
 /** 자리 수를 세기 전에 부른다. 없는 방이면 false */
 export async function lockRoom(tx: Tx, id: string): Promise<boolean> {

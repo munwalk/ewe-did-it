@@ -7,7 +7,7 @@ export function configureApp(app: NestExpressApplication) {
   app.setGlobalPrefix('api');
   app.use(cookieParser());
   // 같은 주소라도 쿠키에 따라 응답이 다르다
-  app.use((_req: Request, res: Response, next: NextFunction) => {
+  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
