@@ -95,6 +95,8 @@ describe('방', () => {
       newMedals: [],
       firstMedals: true,
       awayFriends: [],
+      monthStamps: 0,
+      album: null,
     });
     expect(
       res.body.sheep.map((s: { nickname: string; canWash: boolean }) => [
