@@ -57,8 +57,8 @@ it('셋을 다 입고 색과 무늬가 모두 같아야 깔맞춤이다', () => 
 it('무늬 옷은 바탕 위에 무늬를 겹치고, 민무늬는 한 장이다', () => {
   expect(itemImage({ kind: 'scarf', ...pinkSky }, 'fluffy', 'walk')).toEqual({
     srcs: [
-      '/items/walk24/scarf_solid-pink.webp',
-      '/items/walk24/scarf_stripe-sky.webp',
+      '/items/walk24/scarf_solid-pink.webp?v=2',
+      '/items/walk24/scarf_stripe-sky.webp?v=2',
     ],
     still: false,
   });
@@ -89,7 +89,8 @@ it('들판에서 쓰는 그림은 두 번째 장까지 미리 받고, 모두 있
         }
       }
       for (const src of images) {
-        expect(existsSync(`public${src}`), src).toBe(true);
+        expect(src.endsWith('?v=2'), src).toBe(src.includes('/scarf_'));
+        expect(existsSync(`public${src.replace(/\?.*/, '')}`), src).toBe(true);
       }
     }
   }

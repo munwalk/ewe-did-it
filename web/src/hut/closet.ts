@@ -3,9 +3,9 @@ import {
   type AccentColor,
   type BaseColor,
   type Item,
+  itemImages,
   type ItemKind,
   type ItemPattern,
-  lookNames,
 } from '../sheep/sprites';
 
 /** 서버의 knit-rule.ts와 같다 */
@@ -23,9 +23,6 @@ export const roomState = (state: SheepState): RoomState =>
 
 export const chairImage = (state: RoomState, color: BaseColor) =>
   `/room/chair_${state}_${color}.webp`;
-/** 무늬 옷은 두 장이고 뒤의 것이 위에 온다 */
-const itemImages = (path: string, item: Item) =>
-  lookNames(item).map((look) => `/items/${path}_${look}.webp`);
 export const chairItemImages = (state: RoomState, item: Item) =>
   itemImages(`chair/${item.kind}_${state}`, item);
 export const spinImage = (state: RoomState) => `/room/spin_${state}.webp`;

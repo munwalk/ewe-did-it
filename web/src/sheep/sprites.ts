@@ -63,6 +63,16 @@ export const itemName = ({ kind, color, pattern, accent }: Item) =>
 export const lookNames = ({ color, pattern, accent }: Item) =>
   pattern && accent ? [`solid-${color}`, `${pattern}-${accent}`] : [color];
 
+/** 그림은 폰에 일주일 저장된다. 이름이 같은 그림을 바꾸면 그 종류의 버전을 올린다 */
+const IMAGE_VERSION: Partial<Record<ItemKind, number>> = { scarf: 2 };
+
+/** 옷 그림의 주소. path는 색 앞까지다. 옷 그림 주소는 모두 여기서 만든다 */
+export function itemImages(path: string, item: Item): string[] {
+  const version = IMAGE_VERSION[item.kind];
+  const end = version ? `?v=${version}` : '';
+  return lookNames(item).map((look) => `/items/${path}_${look}.webp${end}`);
+}
+
 /**
  * 겹친 그림을 한 요소의 배경으로 그린다. 컷과 움직임을 같이 써서 두 장이 어긋날 수 없다.
  * CSS는 앞에 적은 배경을 위에 그린다.
@@ -115,7 +125,7 @@ export function itemImage(
 ): { srcs: string[]; still: boolean } {
   const { kind } = item;
   const all = (path: string, still = false) => ({
-    srcs: lookNames(item).map((look) => `/items/${path}_${look}.webp`),
+    srcs: itemImages(path, item),
     still,
   });
   if (pose === 'walk') {

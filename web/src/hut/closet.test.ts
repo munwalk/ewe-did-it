@@ -116,6 +116,20 @@ it('뜨개방 그림도 무늬 옷은 두 장이다', () => {
   ]);
 });
 
+it('바뀐 목도리 그림은 주소에 버전이 붙는다', () => {
+  const item = { kind: 'scarf', ...look({ color: 'pink' }) } as const;
+  expect(chairItemImages('fluffy', item)).toEqual([
+    '/items/chair/scarf_fluffy_solid-pink.webp?v=2',
+    '/items/chair/scarf_fluffy_stripe-white.webp?v=2',
+  ]);
+  expect(spinItemImages('dirty', { kind: 'scarf', color: 'navy' })).toEqual([
+    '/items/spin/scarf_dirty_navy.webp?v=2',
+  ]);
+  expect(iconImages({ kind: 'scarf', color: 'rainbow' })).toEqual([
+    '/items/icon/scarf_rainbow.webp?v=2',
+  ]);
+});
+
 it('이번에 받은 메달로 새로 열린 색만 알려준다', () => {
   expect(openedColors(COLOR_MEDALS, 2, 3)).toEqual(['pink']);
   expect(openedColors(COLOR_MEDALS, 3, 5)).toEqual([]);
