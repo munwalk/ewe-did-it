@@ -1511,6 +1511,93 @@ form .recovery {
   margin: 4px 0 18px;
 }
 
+/* ---------- 도장 달력 ---------- */
+
+.stamps {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.stamps header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--sand);
+  cursor: pointer;
+}
+
+.month-arrow[data-back='true'] svg {
+  transform: scaleX(-1);
+}
+
+.month-arrow[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.calendar-names,
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-names {
+  margin-top: 8px;
+  color: #6d5a4e;
+  font-size: 13px;
+}
+
+/* 어느 달이든 여섯 줄 자리를 둔다. 달을 넘겨도 화살표가 움직이지 않는다 */
+.calendar {
+  grid-template-rows: repeat(6, 50px);
+  margin: 4px 0 8px;
+}
+
+.calendar li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 44px;
+  height: 49px;
+  margin: 0 auto;
+  border-radius: 12px;
+  color: #6d5a4e;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.calendar li[data-today='true'] {
+  background: var(--sand);
+  color: var(--brown);
+  font-weight: 700;
+}
+
+.calendar img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.stamps > p {
+  min-height: 27px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
 /* ---------- 단체사진 ---------- */
 
 .photo-popup {

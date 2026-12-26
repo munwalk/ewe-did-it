@@ -66,8 +66,18 @@ export interface Me {
   newMedals: Medal[];
   /** 축하를 한 번도 안 봤다. 새 메달이 여러 개면 한 번에 알린다 */
   firstMedals: boolean;
+  /** 이번 달에 인증한 횟수 */
+  monthStamps: number;
   /** 방을 안 연 지 7일이 넘어서 쉬게 할 수 있는 친구 */
   awayFriends: { sheepId: string; days: number }[];
+}
+
+/** 한 달 동안 인증한 날 */
+export interface Stamps {
+  month: string;
+  /** 내가 들어온 달. 그 전은 볼 수 없다 */
+  firstMonth: string;
+  days: number[];
 }
 
 export type BadgeKey =
@@ -260,6 +270,9 @@ export const api = {
 
   badges: (code: string) =>
     request<{ badges: Badge[] }>('GET', `${room(code)}/me/badges`),
+
+  stamps: (code: string, month: string) =>
+    request<Stamps>('GET', `${room(code)}/me/stamps?month=${month}`),
 
   /** 축하를 본 메달. 배지마다 본 단계를 보낸다 */
   markMedalsSeen: (code: string, tiers: Partial<Record<BadgeKey, number>>) =>

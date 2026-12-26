@@ -7,6 +7,7 @@ import { Dice } from '../common/dice.js';
 import { BadgesService } from '../badges/badges.service.js';
 import { KnitsService } from '../knits/knits.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { StampsService } from '../records/stamps.service.js';
 import { SheepModule } from '../sheep/sheep.module.js';
 import { MeController } from './me.controller.js';
 import { MemberService } from './member.service.js';
@@ -33,6 +34,7 @@ import { RoomsService } from './rooms.service.js';
     MyRoomsService,
     NewsService,
     RoomsService,
+    StampsService,
     {
       provide: APP_PIPE,
       useValue: new StandardSchemaValidationPipe({

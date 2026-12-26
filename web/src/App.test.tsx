@@ -67,6 +67,7 @@ function room(count: number, me: number | null = null, checkedIn = false) {
             fur: 0,
             unseenNews: 0,
             medals: 0,
+            monthStamps: 0,
             colorMedals: COLOR_MEDALS,
             newMedals: [],
             firstMedals: false,

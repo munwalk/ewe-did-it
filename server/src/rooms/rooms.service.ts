@@ -3,6 +3,7 @@ import { BadgesService } from '../badges/badges.service.js';
 import { ApiException } from '../common/api-error.js';
 import { fromDbDate } from '../prisma/db-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StampsService } from '../records/stamps.service.js';
 import { ACTIVE } from '../sheep/active.js';
 import { canRest, daysAway } from '../sheep/away-rule.js';
 import { COLOR_MEDALS, ITEM_SELECT } from '../sheep/knit-rule.js';
@@ -34,6 +35,7 @@ export class RoomsService {
     private readonly prisma: PrismaService,
     private readonly news: NewsService,
     private readonly badges: BadgesService,
+    private readonly stamps: StampsService,
   ) {}
 
   async create(name: string) {
@@ -132,6 +134,7 @@ export class RoomsService {
             return id === viewer.id && checkedInToday;
           }),
           awayFriends,
+          today,
         )),
     };
   }
@@ -148,19 +151,23 @@ export class RoomsService {
     sheepId: string,
     checkedInToday: boolean,
     awayFriends: { sheepId: string; days: number }[],
+    today: DateString,
   ) {
-    const [checkins, shears, unseenNews, medals] = await Promise.all([
-      this.prisma.checkin.count({ where: { sheepId } }),
-      this.prisma.shear.count({ where: { sheepId } }),
-      this.news.countUnseen(sheepId),
-      this.badges.summary(sheepId),
-    ]);
+    const [checkins, shears, unseenNews, medals, monthStamps] =
+      await Promise.all([
+        this.prisma.checkin.count({ where: { sheepId } }),
+        this.prisma.shear.count({ where: { sheepId } }),
+        this.news.countUnseen(sheepId),
+        this.badges.summary(sheepId),
+        this.stamps.countThisMonth(sheepId, today),
+      ]);
     return {
       sheepId,
       checkedInToday,
       fur: getFur(checkins, shears),
       unseenNews,
       ...medals,
+      monthStamps,
       /** 색마다 필요한 메달 수. 메달을 받아 새 색이 열렸는지 볼 때 쓴다 */
       colorMedals: COLOR_MEDALS,
       /** 방을 안 연 지 7일이 넘어서 쉬게 할 수 있는 친구 */

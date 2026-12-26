@@ -14,7 +14,6 @@ import {
   type Sheep,
   type SheepState,
 } from '../api';
-import { BadgeSheet } from '../badges/BadgeSheet';
 import { MedalPopup } from '../badges/MedalPopup';
 import { useNewMedals } from '../badges/useNewMedals';
 import { usePlays } from '../badges/usePlays';
@@ -25,6 +24,7 @@ import { Meadow } from '../meadow/Meadow';
 import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
+import { RecordSheet, type RecordTab } from '../records/RecordSheet';
 import { isNewMatching } from '../sheep/sprites';
 import { PhotoPopup } from '../photo/PhotoPopup';
 import { CameraIcon, GearIcon } from '../ui/icons';
@@ -56,7 +56,7 @@ type OpenSheet =
   | 'settings'
   | 'ask'
   | 'tub'
-  | 'badges'
+  | 'records'
   | 'photo'
   | 'rest'
   | 'leave';
@@ -96,6 +96,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   useEffect(() => setAway(covered), [setAway, covered]);
 
   const [badge, setBadge] = useState<BadgeKey>('checkin');
+  const [recordTab, setRecordTab] = useState<RecordTab>('stamps');
   usePlays(code, stage, me !== null, view.today, load);
 
   /** 내 양이면 했는지 먼저 묻는다 */
@@ -347,12 +348,14 @@ export function MeadowScreen(props: MeadowScreenProps) {
         : '/objects/mailbox.webp',
       onOpen: () => setSheet('news'),
     });
-    add('tree', '배지 나무', {
-      name: '배지',
-      note:
-        me.medals > 0 ? `메달 ${me.medals}개 받았어요` : '아직 메달이 없어요',
+    add('tree', '내 기록', {
+      name: '내 기록',
+      note: `이번 달 ${me.monthStamps}번 · 메달 ${me.medals}개`,
       image: '/objects/badge_tree.webp',
-      onOpen: () => setSheet('badges'),
+      onOpen: () => {
+        setRecordTab('stamps');
+        setSheet('records');
+      },
     });
     things.tub = { label: '목욕통', onOpen: () => setSheet('tub') };
   }
@@ -472,8 +475,15 @@ export function MeadowScreen(props: MeadowScreenProps) {
         />
       )}
       {sheet === 'leave' && <LeaveSheet code={code} onClose={closeSheet} />}
-      {sheet === 'badges' && (
-        <BadgeSheet code={code} start={badge} onClose={closeSheet} />
+      {sheet === 'records' && me && (
+        <RecordSheet
+          code={code}
+          today={view.today}
+          monthStamps={me.monthStamps}
+          start={recordTab}
+          badge={badge}
+          onClose={closeSheet}
+        />
       )}
       {medals && !covered && !sheet && (
         <MedalPopup
@@ -490,7 +500,8 @@ export function MeadowScreen(props: MeadowScreenProps) {
           onShowAll={() => {
             setBadge(medals.at(-1)!.key);
             closeMedals();
-            setSheet('badges');
+            setRecordTab('medals');
+            setSheet('records');
           }}
           onClose={closeMedals}
         />

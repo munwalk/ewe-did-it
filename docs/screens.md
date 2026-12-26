@@ -62,7 +62,7 @@
 | 방 만들기 | make | 메뉴 | menu |
 | 양 만들기 | join | 뜨기 | hut |
 | 링크 | link | 내 옷장 | wear |
-| 들판 | meadow | 배지 | tree |
+| 들판 | meadow | 내 기록 | tree |
 | 오늘 한 들판 | did | 메달 받음 | medal |
 | 더러운 양 들기 | dirtyheld | 친구 부르기 | sign |
 | 했어? | ask | 설정 | gear |
