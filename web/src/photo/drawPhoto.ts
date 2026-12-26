@@ -141,10 +141,16 @@ export async function drawPhoto(input: PhotoInput): Promise<HTMLCanvasElement> {
   c.clip();
   c.drawImage(field, 0, 290, 1170, 1170, X, Y, S, S);
   c.globalAlpha = night ? NIGHT_CLOUD : 1;
-  clouds.forEach(({ left, top, width }, i) => {
+  clouds.forEach(({ left, photoLeft = left, top, width }, i) => {
     const w = (S * width) / 100;
     const h = (w * sky[i].height) / sky[i].width;
-    c.drawImage(sky[i], X + (S * left) / 100, Y + (S * top * SKY) / 100, w, h);
+    c.drawImage(
+      sky[i],
+      X + (S * photoLeft) / 100,
+      Y + (S * top * SKY) / 100,
+      w,
+      h,
+    );
   });
   c.globalAlpha = 1;
   // 앞에 선 양이 뒤의 양을 가린다
