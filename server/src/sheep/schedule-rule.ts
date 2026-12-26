@@ -42,11 +42,16 @@ export const isRestingToday = (
 
 /** 설정에서 요일을 바꾼 뒤의 due_on. 이미 더러우면 그대로라서 깨끗해질 수 없다 */
 export function dueAfterChange(
-  { dueOn, checkedInToday }: Omit<Schedule, 'days'>,
+  {
+    dueOn,
+    checkedInToday,
+    joinedToday,
+  }: Omit<Schedule, 'days'> & { joinedToday: boolean },
   days: Days,
   today: DateString,
 ): DateString {
-  if (checkedInToday) return dueAfterCheckin(today, days);
+  // 입장한 날은 안 해도 된다. 요일을 바꿔도 같다
+  if (checkedInToday || joinedToday) return dueAfterCheckin(today, days);
   if (getSheepState(dueOn, today) !== 'fluffy') return dueOn;
   return firstDayFrom(today, days);
 }

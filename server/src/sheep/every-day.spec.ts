@@ -96,7 +96,9 @@ describe('매일이면 예전 계산과 같다', () => {
         const dueOn = addDays(today, 1 - ago);
         const sheep = { dueOn, days: EVERY_DAY, checkedInToday: ago === 0 };
         expect(isRestingToday(sheep, today)).toBe(false);
-        expect(dueAfterChange(sheep, EVERY_DAY, today)).toBe(dueOn);
+        expect(
+          dueAfterChange({ ...sheep, joinedToday: false }, EVERY_DAY, today),
+        ).toBe(dueOn);
       }
     }
   });

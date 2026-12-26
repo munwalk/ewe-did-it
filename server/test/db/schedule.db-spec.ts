@@ -138,6 +138,29 @@ describe('설정에서 요일 바꾸기', () => {
     expect(await due()).toBe('2027-01-08');
   });
 
+  it('입장한 날에는 요일을 바꿔도 오늘은 안 해도 된다. 다음 날부터는 아니다', async () => {
+    const { me, update, due, mine } = await setup(TUE, 127);
+    // created_at은 DB 시계라서 테스트의 오늘에 맞춘다
+    const joinedAt = (time: string) =>
+      prisma.sheep.update({
+        where: { id: me.id },
+        data: { createdAt: new Date(time) },
+      });
+    // 한국 시간으로 화요일 0시
+    await joinedAt('2027-01-04T15:00:00Z');
+    await update({ days: 2 }).expect(200);
+    expect(await due()).toBe('2027-01-12');
+    expect(await mine()).toMatchObject({ state: 'fluffy', days: 2 });
+    await update({ days: 127 }).expect(200);
+    expect(await due()).toBe('2027-01-06');
+
+    // 한국 시간으로 월요일 밤에 입장했으면 화요일은 해야 한다
+    await joinedAt('2027-01-04T14:59:59Z');
+    await neglect(me.id, 0);
+    await update({ days: 2 }).expect(200);
+    expect(await due()).toBe('2027-01-05');
+  });
+
   it('이미 더러우면 요일은 바뀌어도 깨끗해지지 않는다', async () => {
     const { me, update, mine, due } = await setup(THU, 127);
     await neglect(me.id, 3);

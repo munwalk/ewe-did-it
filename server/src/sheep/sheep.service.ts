@@ -17,7 +17,7 @@ import {
   EVERY_DAY,
   isRestingToday,
 } from './schedule-rule.js';
-import type { DateString } from './seoul-date.js';
+import { type DateString, todayInSeoul } from './seoul-date.js';
 import { getSheepState } from './sheep-state.js';
 import { createToken, hashToken } from './token.js';
 import { canUndo } from './undo-rule.js';
@@ -201,13 +201,22 @@ export class SheepService {
           select: {
             dueOn: true,
             days: true,
+            createdAt: true,
             checkins: { where: { doneOn: toDbDate(today) }, take: 1 },
           },
         });
         const checkedInToday = before.checkins.length > 0;
         let dueOn = fromDbDate(before.dueOn);
         if (days !== undefined && days !== before.days) {
-          dueOn = dueAfterChange({ dueOn, checkedInToday }, days, today);
+          dueOn = dueAfterChange(
+            {
+              dueOn,
+              checkedInToday,
+              joinedToday: todayInSeoul(before.createdAt) === today,
+            },
+            days,
+            today,
+          );
         }
         const sheep = await tx.sheep.update({
           where: { id: sheepId },

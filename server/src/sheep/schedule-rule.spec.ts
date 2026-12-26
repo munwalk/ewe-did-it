@@ -127,7 +127,7 @@ describe('요일 바꾸기', () => {
   const today = week(1);
   const change = (missed: number, days: number, checkedInToday = false) =>
     dueAfterChange(
-      { dueOn: addDays(today, -missed), checkedInToday },
+      { dueOn: addDays(today, -missed), checkedInToday, joinedToday: false },
       days,
       today,
     );
@@ -138,6 +138,17 @@ describe('요일 바꾸기', () => {
   it('오늘 안 했고 뽀송하면 오늘부터 첫 하는 날', () => {
     expect(change(0, TUE)).toBe(today);
     expect(change(0, FRI)).toBe(week(4));
+  });
+  it('입장한 날이면 아직 안 했어도 내일부터 첫 하는 날', () => {
+    const joined = (days: number) =>
+      dueAfterChange(
+        { dueOn: week(2), checkedInToday: false, joinedToday: true },
+        days,
+        today,
+      );
+    expect(joined(TUE)).toBe(week(8));
+    expect(joined(MWF)).toBe(week(2));
+    expect(joined(EVERY_DAY)).toBe(week(2));
   });
   it('이미 더러우면 요일을 바꿔도 깨끗해지지 않는다', () => {
     for (const missed of [1, 3, 7]) {
