@@ -49,6 +49,7 @@ export function AlbumScreen(props: AlbumScreenProps) {
         album,
         mine.nickname,
         friends.map(({ id }) => id),
+        view.today,
       )
     : [];
   // 보는 사이에 친구가 나가면 장 수가 줄 수 있다

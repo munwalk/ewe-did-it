@@ -8,16 +8,28 @@ export interface AlbumPage {
   below?: string;
 }
 
+/** 앨범은 1월에도 볼 수 있다. today는 서버가 준 오늘 날짜다 */
+const isLastYear = (year: number, today: string) =>
+  year < Number(today.slice(0, 4));
+const yearWord = (year: number, today: string) =>
+  isLastYear(year, today) ? '지난해' : '올해';
+
+/** 메뉴에 적는 설명 */
+export const albumNote = (year: number, today: string) =>
+  `${yearWord(year, today)} 우리 양떼 돌아보기`;
+
 /** 할 말이 없는 장은 뺀다. friends는 지금 들판에 있는 친구의 id다 */
 export function albumPages(
-  { checkins, bestMonth, washer, knits, togetherDays }: Album,
+  { year, checkins, bestMonth, washer, knits, togetherDays }: Album,
   myName: string,
   friends: string[],
+  today: string,
 ): AlbumPage[] {
+  const when = yearWord(year, today);
   const pages: AlbumPage[] = [
     {
       kind: 'checkins',
-      title: `올해 ${topic(myName)}`,
+      title: `${when} ${topic(myName)}`,
       big: `${checkins}번`,
       below: `했어요. 제일 열심히 한 달은 ${bestMonth}월!`,
     },
@@ -33,7 +45,7 @@ export function albumPages(
   if (knits.total > 0) {
     pages.push({
       kind: 'knits',
-      title: '올해 뜬 옷은',
+      title: `${when} 뜬 옷은`,
       big: `${knits.total}벌`,
       below:
         knits.gifted > 0
@@ -49,7 +61,8 @@ export function albumPages(
       below: '우리 좀 멋진데?',
     });
   }
-  return [...pages, { kind: 'photo', title: '내년에도 같이 하자' }];
+  const next = isLastYear(year, today) ? '올해도' : '내년에도';
+  return [...pages, { kind: 'photo', title: `${next} 같이 하자` }];
 }
 
 const key = (code: string) => `ewe:album:${code}`;

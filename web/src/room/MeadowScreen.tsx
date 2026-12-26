@@ -24,7 +24,7 @@ import { Meadow } from '../meadow/Meadow';
 import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
-import { isAlbumNew, markAlbumOpened } from '../records/album';
+import { albumNote, isAlbumNew, markAlbumOpened } from '../records/album';
 import { AlbumScreen } from '../records/AlbumScreen';
 import { RecordSheet, type RecordTab } from '../records/RecordSheet';
 import { isNewMatching } from '../sheep/sprites';
@@ -342,10 +342,10 @@ export function MeadowScreen(props: MeadowScreenProps) {
     things[kind] = { label, onOpen: item.onOpen };
     menu.push(item);
   };
-  if (openAlbum) {
+  if (openAlbum && year !== null) {
     menu.push({
       name: `${year} 앨범`,
-      note: '올해 우리 양떼 돌아보기',
+      note: albumNote(year, view.today),
       icon: <AlbumIcon />,
       onOpen: openAlbum,
     });

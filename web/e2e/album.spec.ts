@@ -114,6 +114,24 @@ for (const [name, width, height] of [
   });
 }
 
+test.describe('1월', () => {
+  test.use({ seoul: '2028-01-05T14:00:00' });
+  test('지난해 앨범이라고 한다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openRoom(page, { washer: null, togetherDays: 0 });
+    await page.getByRole('button', { name: '메뉴, 앨범이 나왔어요' }).click();
+    const first = page.locator('.menu-item').first();
+    await expect(first).toContainText('2027 앨범');
+    await expect(first).toContainText('지난해 우리 양떼 돌아보기');
+    await first.click();
+    const title = page.locator('.album-page h2');
+    for (const text of [/^지난해 /, '지난해 뜬 옷은', '올해도 같이 하자']) {
+      await expect(title).toHaveText(text);
+      await page.keyboard.press('ArrowRight');
+    }
+  });
+});
+
 test('빠지는 장이 있으면 위쪽 칸도 준다', async ({ page }) => {
   await openRoom(page, {
     washer: null,

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { Album } from '../api';
-import { albumPages, isAlbumNew, markAlbumOpened } from './album';
+import { albumNote, albumPages, isAlbumNew, markAlbumOpened } from './album';
 
 const album: Album = {
   year: 2027,
@@ -10,11 +10,15 @@ const album: Album = {
   knits: { total: 8, gifted: 3, items: [] },
   togetherDays: 57,
 };
+const DEC = '2027-12-31';
+const JAN = '2028-01-01';
 const kinds = (more: Partial<Album>, friends = ['b']) =>
-  albumPages({ ...album, ...more }, '도요', friends).map(({ kind }) => kind);
+  albumPages({ ...album, ...more }, '도요', friends, DEC).map(
+    ({ kind }) => kind,
+  );
 
 it('다섯 장의 글', () => {
-  expect(albumPages(album, '도요', ['b'])).toEqual([
+  expect(albumPages(album, '도요', ['b'], DEC)).toEqual([
     {
       kind: 'checkins',
       title: '올해 도요는',
@@ -43,6 +47,23 @@ it('다섯 장의 글', () => {
   ]);
 });
 
+it('1월에 보는 앨범은 지난해라고 한다', () => {
+  const titles = (today: string) =>
+    albumPages(album, '도요', ['b'], today).map(({ title }) => title);
+  for (const today of [JAN, '2028-01-31']) {
+    expect(titles(today)).toEqual([
+      '지난해 도요는',
+      '제일 많이 씻겨준 친구',
+      '지난해 뜬 옷은',
+      '다 같이 한 날은',
+      '올해도 같이 하자',
+    ]);
+  }
+  expect(albumNote(2027, '2027-12-20')).toBe('올해 우리 양떼 돌아보기');
+  expect(albumNote(2027, DEC)).toBe('올해 우리 양떼 돌아보기');
+  expect(albumNote(2027, JAN)).toBe('지난해 우리 양떼 돌아보기');
+});
+
 it('할 말이 없는 장은 뺀다', () => {
   expect(kinds({ washer: null })).not.toContain('washer');
   // 그새 쉬러 간 친구는 그릴 수 없다
@@ -55,12 +76,13 @@ it('할 말이 없는 장은 뺀다', () => {
 });
 
 it('받침에 맞춰 이름을 부르고, 선물이 없으면 다르게 말한다', () => {
-  expect(albumPages(album, '지은', [])[0].title).toBe('올해 지은이는');
-  expect(albumPages(album, 'Tom', [])[0].title).toBe('올해 Tom님은');
+  expect(albumPages(album, '지은', [], DEC)[0].title).toBe('올해 지은이는');
+  expect(albumPages(album, 'Tom', [], DEC)[0].title).toBe('올해 Tom님은');
   const [, knits] = albumPages(
     { ...album, knits: { total: 2, gifted: 0, items: [] } },
     '도요',
     [],
+    DEC,
   );
   expect(knits.below).toBe('전부 내 옷장에 있어요');
 });
