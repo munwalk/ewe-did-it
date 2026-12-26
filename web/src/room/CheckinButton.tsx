@@ -9,6 +9,8 @@ interface CheckinButtonProps {
   undoable: boolean;
   onCheckin: () => void;
   onUndo: () => void;
+  /** 다 같이 했으면 단체사진을 찍을 수 있다 */
+  onPhoto?: () => void;
 }
 
 /** "했어요"를 두 번 누르면 같은 자리에 나온 "취소"가 눌린다. 그때만 잠깐 막는다 */
@@ -17,6 +19,7 @@ const DOUBLE_TAP_MS = 600;
 /** "오늘 했어요". 누르고 5초 동안은 안에 "취소"가 있다 */
 export function CheckinButton(props: CheckinButtonProps) {
   const { done, resting, pending, undoable, onCheckin, onUndo } = props;
+  const onPhoto = undoable ? undefined : props.onPhoto;
   const main = useRef<HTMLButtonElement>(null);
   const insideFocused = useRef(false);
   const didAt = useRef(0);
@@ -42,16 +45,23 @@ export function CheckinButton(props: CheckinButtonProps) {
         type="button"
         className="button primary"
         // disabled로 하면 초점을 잃어서 키보드로 "취소"에 갈 수 없다
-        aria-disabled={pending || done || resting}
-        data-done={done}
-        data-resting={resting}
+        aria-disabled={!onPhoto && (pending || done || resting)}
+        data-done={done && !onPhoto}
+        data-resting={resting && !onPhoto}
         onClick={() => {
-          if (!pending && !done && !resting) onCheckin();
+          if (onPhoto) onPhoto();
+          else if (!pending && !done && !resting) onCheckin();
         }}
       >
-        {done ? '오늘은 끝!' : resting ? '오늘은 쉬는 날' : '오늘 했어요'}
+        {onPhoto
+          ? '단체사진 찍기'
+          : done
+            ? '오늘은 끝!'
+            : resting
+              ? '오늘은 쉬는 날'
+              : '오늘 했어요'}
       </button>
-      {resting && (
+      {resting && !onPhoto && (
         <button
           key="did"
           {...inside}

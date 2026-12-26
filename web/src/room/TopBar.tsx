@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { RoomView } from '../api';
 import type { Stage } from '../meadow/stage';
-import { GearIcon, MenuIcon } from '../ui/icons';
+import { CameraIcon, GearIcon, MenuIcon } from '../ui/icons';
 import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { countToday, headText } from './headText';
 
@@ -12,11 +12,13 @@ interface TopBarProps {
   onMenu?: () => void;
   /** PC의 설정 버튼. PC에서는 들판의 물건이 메뉴다 */
   onSettings?: () => void;
+  /** PC의 단체사진 버튼 */
+  onPhoto?: () => void;
   hasNews: boolean;
 }
 
 export function TopBar(props: TopBarProps) {
-  const { stage, view, onMenu, onSettings, hasNews } = props;
+  const { stage, view, onMenu, onSettings, onPhoto, hasNews } = props;
   useSyncExternalStore(stage.subscribe, stage.getVersion);
   const pc = useMedia(PC);
   const calm = useMedia(REDUCED_MOTION);
@@ -37,6 +39,17 @@ export function TopBar(props: TopBarProps) {
           onClick={() => stage.toggle()}
         >
           {gathered ? '놀아!' : sheep.length === 1 ? '이리 와!' : '모여!'}
+        </button>
+      )}
+      {pc && onPhoto && (
+        <button
+          type="button"
+          className="round-button second"
+          aria-label="단체사진"
+          title="단체사진"
+          onClick={onPhoto}
+        >
+          <CameraIcon />
         </button>
       )}
       {pc && onSettings && (

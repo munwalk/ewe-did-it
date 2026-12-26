@@ -26,6 +26,8 @@ import type { ThingKind } from '../meadow/geometry';
 import type { Stage } from '../meadow/stage';
 import type { ThingMenu } from '../meadow/Things';
 import { isNewMatching } from '../sheep/sprites';
+import { PhotoPopup } from '../photo/PhotoPopup';
+import { CameraIcon, GearIcon } from '../ui/icons';
 import { counted, who } from '../ui/korean';
 import { isTrouble, reasonOf } from '../ui/reason';
 import { ShareButton } from '../ui/ShareButton';
@@ -55,6 +57,7 @@ type OpenSheet =
   | 'ask'
   | 'tub'
   | 'badges'
+  | 'photo'
   | 'rest'
   | 'leave';
 
@@ -353,6 +356,15 @@ export function MeadowScreen(props: MeadowScreenProps) {
     });
     things.tub = { label: '목욕통', onOpen: () => setSheet('tub') };
   }
+  const openPhoto = me ? () => setSheet('photo') : undefined;
+  if (openPhoto) {
+    menu.push({
+      name: '단체사진',
+      note: '다 같이 찰칵',
+      icon: <CameraIcon />,
+      onOpen: openPhoto,
+    });
+  }
   if (left > 0) {
     add('sign', '친구 부르기', {
       name: '친구 부르기',
@@ -366,6 +378,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
     menu.push({
       name: '설정',
       note: '이름, 목표, 요일, 배경, 되찾기 링크',
+      icon: <GearIcon />,
       onOpen: openSettings,
     });
   }
@@ -384,6 +397,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
         view={view}
         onMenu={menu.length > 0 ? () => setSheet('menu') : undefined}
         onSettings={openSettings}
+        onPhoto={openPhoto}
         hasNews={me !== null && me.unseenNews > 0}
       />
       <div className="actions">
@@ -403,6 +417,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
             undoable={undoable && me.checkedInToday}
             onCheckin={() => void checkin()}
             onUndo={() => void undo()}
+            onPhoto={allDone && !cheering ? openPhoto : undefined}
           />
         ) : left > 0 ? (
           <button type="button" className="button primary" onClick={onJoin}>
@@ -445,6 +460,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
           onClose={closeSheet}
         />
       )}
+      {sheet === 'photo' && <PhotoPopup view={view} onClose={closeSheet} />}
       {sheet === 'rest' && restFriend && (
         <RestSheet
           nickname={restFriend.nickname}

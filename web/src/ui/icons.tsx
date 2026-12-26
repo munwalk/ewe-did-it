@@ -19,6 +19,13 @@ export const GearIcon = () => (
   </svg>
 );
 
+export const CameraIcon = () => (
+  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 8.5h3.6L9.2 6h5.6l1.6 2.5H20V19H4z" />
+    <circle cx="12" cy="13.4" r="3.2" />
+  </svg>
+);
+
 export const LockIcon = () => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />

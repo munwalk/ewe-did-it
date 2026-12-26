@@ -1043,9 +1043,27 @@ it('욕탕에서 했으면 취소가 없다', async () => {
   await userEvent.click(await button('했어!'));
   await scrubClean();
   await userEvent.click(await button('들판으로 돌아가기'));
-  await button('오늘은 끝!');
+  // 취소할 게 없으니 다 같이 한 날의 버튼이 바로 나온다
+  await button('단체사진 찍기');
   expect(screen.queryByRole('button', { name: /취소/ })).toBeNull();
 });
+
+it('다 같이 하면 취소할 수 있는 5초가 지난 뒤에 단체사진을 찍을 수 있다', async () => {
+  dirtyMe();
+  view.me!.newMedals = [];
+  open(`/r/${CODE}`);
+  await userEvent.click(await button('오늘 했어요'));
+  await button('오늘 했어요 취소');
+  expect(await button('오늘은 끝!')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '단체사진 찍기' })).toBeNull();
+  expect(
+    await screen.findByRole(
+      'button',
+      { name: '단체사진 찍기' },
+      { timeout: 8000 },
+    ),
+  ).toBeTruthy();
+}, 15_000);
 
 it('켜둔 채 자정이 지나면 다시 받는다. 적던 이름은 그대로다', async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0);

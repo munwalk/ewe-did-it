@@ -827,6 +827,11 @@ h1 {
   color: var(--brown);
 }
 
+/* 설정 버튼 왼쪽 */
+.round-button.second {
+  right: 76px;
+}
+
 .icon {
   display: block;
   width: 24px;
@@ -1504,6 +1509,77 @@ form .recovery {
 
 .medal-popup p {
   margin: 4px 0 18px;
+}
+
+/* ---------- 단체사진 ---------- */
+
+.photo-popup {
+  /* 짧은 화면에서도 버튼까지 다 보인다 */
+  --photo: min(100vw - 56px, 340px, (100dvh - 220px) * 0.8);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 16px 12px;
+  overflow: visible;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+.photo-popup::backdrop {
+  background: rgb(27 39 11 / 28%);
+}
+
+.photo {
+  display: grid;
+  place-items: center;
+  width: var(--photo);
+  aspect-ratio: 4 / 5;
+  margin: 0 auto;
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgb(27 39 11 / 30%);
+  border-radius: 8px;
+  overflow: hidden;
+  color: var(--brown);
+  font-weight: 600;
+  transform: rotate(-2deg);
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+}
+
+.photo-said {
+  min-height: 24px;
+  margin: 12px 0 6px;
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgb(27 39 11 / 80%);
+}
+
+.photo-popup .row {
+  width: min(100vw - 40px, 340px);
+  margin: 0 auto 10px;
+}
+
+.photo-popup .button:disabled {
+  opacity: 0.6;
+}
+
+.flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: flash 0.15s ease-out;
+}
+
+@keyframes flash {
+  from {
+    opacity: 1;
+  }
 }
 
 /* ---------- 들판의 물건 ---------- */
