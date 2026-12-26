@@ -5,6 +5,7 @@
 - `docs/extra.md` 처음, 빈 화면, 떠날 때, 문제가 생겼을 때 (`screens.md`보다 우선)
 - `docs/schedule.md` 하는 요일 고르기 (`screens.md`, `extra.md`보다 우선)
 - `docs/knit-looks.md` 뜨개 옷의 색, 무늬, 무지개, 깔맞춤 (뜨개는 `screens.md`보다 우선)
+- `docs/season-photo.md` 계절과 밤, 배경 고르기, 단체사진, 도장 달력, 12월 앨범 (`screens.md`보다 우선)
 - `docs/lines.json` 양이 하는 말, `docs/BUILD.md` 만드는 순서
 
 ## 흐름
@@ -99,6 +100,14 @@
 - 횟수에서 계산하고 따로 저장하지 않는다. 기준과 세는 법은 `docs/badges.md`
 - 축하는 한 번만 보여준다. 어디까지 봤는지만 `medals_seen`에 저장한다
 
+### 도장과 앨범
+- 도장 달력은 내가 인증한 날만 보여준다. 빠진 날은 표시하지 않는다. 내가 들어온 달부터 이번 달까지만 본다
+- 앨범은 12월 20일부터 다음 해 1월 31일까지, 그 해에 인증을 10번 넘게 한 사람만 본다. 1월에는 지난해 앨범이다
+- 제일 많이 씻겨준 친구는 나를 씻겨준 횟수로 정한다. 같으면 먼저 씻겨준 사람. 그 친구가 들판에 없으면 이 장은 없다
+- 다 같이 한 날은 그날 들판에 있던 양이 모두 인증한 날이다. 두 마리는 되어야 하고, 쉬는 요일은 따지지 않는다. 나간 양과 쉬는 양은 떠난 날부터 뺀다
+- 순위나 친구끼리 숫자를 비교하는 화면은 만들지 않는다
+- 새로 저장하는 것은 없다. 모두 있는 기록에서 센다
+
 ### 이름, 목표, 요일 바꾸기
 - 설정에서 언제든 바꿀 수 있다. 글자 수와 이름이 겹치면 안 되는 규칙은 입장할 때와 같다
 - 인증 기록, 털 칸, 양털, 옷은 그대로 유지된다
@@ -176,6 +185,8 @@
 | `GET /api/rooms/:code/me/badges` | 배지마다 횟수, 기준 셋, 받은 단계 |
 | `POST /api/rooms/:code/me/badges/seen` | 축하를 본 메달 (`tiers`, 키마다 본 단계) |
 | `POST /api/rooms/:code/me/plays` | 쓰다듬기, 흔들기 (`kind`). 오늘 이미 했어도 성공 |
+| `GET /api/rooms/:code/me/stamps?month=2027-01` | 그 달에 인증한 날 `{ month, firstMonth, days }`. 달 형식이 틀리거나 범위 밖이면 400 |
+| `GET /api/rooms/:code/me/album?year=2027` | 앨범에 넣을 것 전부. 볼 수 있는 때가 아니거나 인증이 10번 이하면 404 `NO_ALBUM` |
 
 - 털 깎기, 선물하기, 입기는 바뀐 옷장을 돌려준다. 뜨기는 새 아이템 `id`와 옷장(`closet`)
 - 거절하는 이유: `NOT_FLUFFY`, `NOT_ENOUGH_FUR`, `ALREADY_SHEARED`, `NOT_ENOUGH_WOOL`, `COLOR_LOCKED`, `KNIT_NOT_FOUND`, `CANNOT_GIFT`
@@ -184,8 +195,8 @@
 - 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
 - 상태는 서버에서 계산해서 준다. 털 깎은 날은 `shorn`
 - 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 하는 요일(`days`), 오늘이 쉬는 날인지(`restingToday`), 입은 옷(`wearing`: kind, color, pattern, accent)
-- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 색마다 필요한 메달 수(`colorMedals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days)
-- `today`: 서버가 정한 오늘 날짜. `untilTomorrow`: 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다
+- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 색마다 필요한 메달 수(`colorMedals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days), 이번 달 도장 수(`monthStamps`), 지금 볼 수 있는 앨범의 해(`album`, 없으면 `null`)
+- `today`: 서버가 정한 오늘 날짜. `untilTomorrow`: 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다. 계절과 밤도 이 둘로 계산한다
 - `resting`: 쉬던 내 양이 아직 못 돌아왔으면 이름과 이유(`ROOM_FULL`, `NICKNAME_TAKEN`). 이때 `me`는 `null`이다. 쉬는 양으로 다른 요청을 하면 `RESTING`
 - 옷을 누가 떴는지는 옷장에서만 보여준다
 
@@ -232,9 +243,17 @@ IP마다 센다. Render에서는 `cf-connecting-ip`를 쓴다. 넘으면 `TOO_MA
 - 끊긴 동안 "오늘 했어요"는 보내지 않고, 나중에 몰래 보내지도 않는다
 - 다 같이 한 날의 축하를 봤는지는 이 기기에만 저장한다 (localStorage, 방마다). 인증을 취소하면 지운다
 
+### 계절과 밤, 배경
+- 계절은 서울 날짜의 달로, 밤은 서울 시각으로 저녁 8시부터 아침 6시 전까지. 계산은 날짜와 시각을 인자로 받는 함수로 한다
+- 배경은 계절마다 네 가지다. 고른 것과 날리는 정도는 이 기기의 localStorage에만 저장하고 서버에 보내지 않는다
+- 파일은 `/meadow/{계절}_{a~d}_{day|night}{끝}.webp`. 지금 보이는 한 장만 받고, 바꿀 때는 새 그림을 다 받은 다음에 바꾼다
+- 밤에는 오늘 했거나 쉬는 날인 뽀송한 양(털 깎은 양도)이 잔다. 화면에서만 계산한다
+- 단체사진은 화면에서 그린다. 서버에 올리지 않고, 목표와 방 링크는 넣지 않는다
+- 자세한 건 `docs/season-photo.md`
+
 ### PC 화면
 - 가로가 세로의 1.2배 이상이고 높이가 500px 이상이면 PC용으로 보여준다. 아니면 폰 화면을 가운데에 둔다. 높이 조건은 가로로 눕힌 폰을 빼려고 둔다
-- 방 안의 배경은 `meadow_open_wide.webp`, 첫 화면만 `meadow_wide.webp`. 가운데 1/6이 폰 너비 띠다. 폰에서는 내려받지 않는다
+- 방 안의 배경은 끝이 `_open`, 첫 화면만 `_wide`인 그림이다. 가운데 1/6이 폰 너비 띠다. 폰에서는 내려받지 않는다
 - 배경 높이를 화면 높이에 맞추고 가로는 가운데 정렬한다. 스크롤은 없다. 배경보다 화면이 넓으면 배경을 키워서 채운다
 - 버튼과 창의 너비는 시안을 따른다
 

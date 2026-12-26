@@ -1,0 +1,90 @@
+{
+ "spring": {
+  "a": {
+   "name": "분홍 벚꽃",
+   "grass": "#add36e",
+   "grassNight": "#577f55"
+  },
+  "b": {
+   "name": "진한 벚꽃과 들꽃",
+   "grass": "#a5d577",
+   "grassNight": "#53815d"
+  },
+  "c": {
+   "name": "벚꽃과 새잎",
+   "grass": "#bfda6c",
+   "grassNight": "#618454"
+  },
+  "d": {
+   "name": "노란 유채꽃",
+   "grass": "#b6d364",
+   "grassNight": "#5c804d"
+  }
+ },
+ "summer": {
+  "a": {
+   "name": "푸른 들판",
+   "grass": "#a1c65c",
+   "grassNight": "#507747"
+  },
+  "b": {
+   "name": "짙은 숲과 들꽃",
+   "grass": "#8bc262",
+   "grassNight": "#44744c"
+  },
+  "c": {
+   "name": "뭉게구름",
+   "grass": "#a1c65c",
+   "grassNight": "#507747"
+  },
+  "d": {
+   "name": "하얀 데이지",
+   "grass": "#b0cd58",
+   "grassNight": "#587c43"
+  }
+ },
+ "autumn": {
+  "a": {
+   "name": "알록달록",
+   "grass": "#bcc360",
+   "grassNight": "#5f754a"
+  },
+  "b": {
+   "name": "빨간 단풍",
+   "grass": "#acc063",
+   "grassNight": "#56734c"
+  },
+  "c": {
+   "name": "노란 은행",
+   "grass": "#bfcd62",
+   "grassNight": "#617c4c"
+  },
+  "d": {
+   "name": "따뜻한 갈색",
+   "grass": "#dcbb6e",
+   "grassNight": "#727055"
+  }
+ },
+ "winter": {
+  "a": {
+   "name": "초록 나무에 눈",
+   "grass": "#d6e0e7",
+   "grassNight": "#677eb1"
+  },
+  "b": {
+   "name": "하얀 눈꽃 나무",
+   "grass": "#d9e4e9",
+   "grassNight": "#6880b2"
+  },
+  "c": {
+   "name": "크리스마스 트리",
+   "grass": "#d6e0e7",
+   "grassNight": "#677eb1"
+  },
+  "d": {
+   "name": "분홍 노을",
+   "grass": "#e8d8df",
+   "grassNight": "#7178aa"
+  }
+ }
+}
