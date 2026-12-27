@@ -1,14 +1,12 @@
 <div align="center">
 
-<a href="docs/readme/intro.mp4"><img src="docs/readme/banner.webp" width="840" alt="눈 덮인 들판에 양 다섯 마리가 서 있는 우리 양떼 소개 화면. 누르면 소개 영상이 열림"></a>
+<a href="https://github.com/user-attachments/assets/adb64b32-a5bc-4358-af34-17d09053bda5"><img src="docs/readme/banner.webp" width="840" alt="눈 덮인 들판에 양 다섯 마리가 서 있는 우리 양떼 소개 화면. 누르면 소개 영상이 열림"></a>
 
 <br>
 
-https://github.com/user-attachments/assets/adb64b32-a5bc-4358-af34-17d09053bda5
-
 **친구들과 새해 목표를 하나씩 걸고, 안 지키면 내 양만 꼬질꼬질해짐.**
 
-[**양 키우러 가기**](https://ewe-did-it.onrender.com) · [소개 영상](docs/readme/intro.mp4) · [기획서](docs/SPEC.md)
+[**양 키우러 가기**](https://ewe-did-it.onrender.com) · [소개 영상](https://github.com/user-attachments/assets/adb64b32-a5bc-4358-af34-17d09053bda5) · [기획서](docs/SPEC.md)
 
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![NestJS](https://img.shields.io/badge/NestJS_12-E0234E?logo=nestjs&logoColor=white)
