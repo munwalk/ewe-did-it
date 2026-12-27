@@ -113,7 +113,6 @@ function randomPlace(layout: Layout, random: Random): Place {
  */
 export function planPlay(
   walkers: Walker[],
-  obstacles: Path[],
   now: number,
   layout: Layout,
   random: Random = Math.random,
@@ -131,7 +130,7 @@ export function planPlay(
       });
       const far = distance(path.from, path.to);
       if (far < 45 || far > 260 * GROUND[layout].zoom) cost += 6;
-      const others = [...still, ...obstacles, ...chosen];
+      const others = [...still, ...chosen];
       cost += countClashes(path, others, now);
       // 겹친 채로 멈추면 오래 가니까 지나가다 스치는 것보다 나쁘다
       if (endsOverlapped(path, others)) cost += 20;

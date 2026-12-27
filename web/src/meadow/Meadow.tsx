@@ -176,7 +176,6 @@ export function Meadow(props: MeadowProps) {
       </div>
       <Things
         stage={stage}
-        count={view.sheep.length}
         menu={menu}
         hasNews={view.me !== null && view.me.unseenNews > 0}
       />

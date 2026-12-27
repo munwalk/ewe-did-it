@@ -1,12 +1,5 @@
 import { useMedia, PC } from '../ui/useMedia';
-import {
-  GROUND,
-  type Place,
-  signPlace,
-  THINGS,
-  type ThingKind,
-  UNIT,
-} from './geometry';
+import { GROUND, type Place, THINGS, type ThingKind, UNIT } from './geometry';
 import type { Stage } from './stage';
 
 const IMAGES: Record<ThingKind, string> = {
@@ -14,10 +7,9 @@ const IMAGES: Record<ThingKind, string> = {
   mailbox: '/objects/mailbox.webp',
   cottage: '/objects/cottage.webp',
   tub: '/objects/tub.webp',
-  sign: '/objects/sign.webp',
 };
 
-const KINDS: ThingKind[] = ['cottage', 'mailbox', 'tree', 'tub', 'sign'];
+const KINDS: ThingKind[] = ['cottage', 'mailbox', 'tree', 'tub'];
 
 /** PC에서 물건을 눌렀을 때 할 일. 없는 물건은 그림만 보인다 */
 export type ThingMenu = Partial<
@@ -26,17 +18,15 @@ export type ThingMenu = Partial<
 
 interface ThingsProps {
   stage: Stage;
-  /** 양이 몇 마리인지. 팻말 자리가 달라진다 */
-  count: number;
   menu: ThingMenu;
   hasNews: boolean;
 }
 
 /**
- * 들판의 물건. PC에서는 늘 보이고 이것이 메뉴다.
+ * 들판의 물건. PC에서는 늘 보이고 누르면 열린다.
  * 폰에서는 양을 들었을 때 데려갈 곳만 나타난다
  */
-export function Things({ stage, count, menu, hasNews }: ThingsProps) {
+export function Things({ stage, menu, hasNews }: ThingsProps) {
   const pc = useMedia(PC);
   const { held } = stage.hand;
   const over = held?.over;
@@ -57,7 +47,7 @@ export function Things({ stage, count, menu, hasNews }: ThingsProps) {
     );
   }
   return KINDS.map((kind) => {
-    const at = kind === 'sign' ? signPlace(count) : GROUND.pc.things[kind];
+    const at = GROUND.pc.things[kind];
     if (!at) return null;
     const news = kind === 'mailbox' && hasNews;
     const props = {
@@ -68,14 +58,11 @@ export function Things({ stage, count, menu, hasNews }: ThingsProps) {
       style: placeOf(kind, at),
     };
     const picture = (
-      <>
-        <img
-          src={news ? '/objects/mailbox_new.webp' : IMAGES[kind]}
-          alt=""
-          draggable={false}
-        />
-        {kind === 'sign' && <span className="sign-text">친구 부르기</span>}
-      </>
+      <img
+        src={news ? '/objects/mailbox_new.webp' : IMAGES[kind]}
+        alt=""
+        draggable={false}
+      />
     );
     const item = menu[kind];
     if (!item) {

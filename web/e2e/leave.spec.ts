@@ -24,8 +24,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function openSettings(page: Page) {
-  const pc = page.viewportSize()!.width > 1000;
-  if (!pc) await page.getByRole('button', { name: '메뉴' }).click();
+  await page.getByRole('button', { name: '메뉴' }).click();
   await page.getByRole('button', { name: /^설정/ }).click();
 }
 

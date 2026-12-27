@@ -19,12 +19,13 @@ const setShare = (share: string) => {
   });
 };
 
-test('PC: 카메라를 눌러 찍고, 다시 찍고, 내려받는다', async ({ page }) => {
+test('PC: 메뉴에서 찍고, 다시 찍고, 내려받는다', async ({ page }) => {
   await page.addInitScript(setShare, 'none');
   const room = await seedRoom(5, true);
   await enter(page, room);
   await page.goto(`/r/${room.code}`);
-  await page.getByRole('button', { name: '단체사진', exact: true }).click();
+  await page.getByRole('button', { name: /^메뉴/ }).click();
+  await page.getByRole('button', { name: /^단체사진/ }).click();
   const photo = page.getByRole('img', { name: '단체사진' });
   await expect(photo).toBeVisible({ timeout: 15_000 });
   const size = await photo.evaluate((image: HTMLImageElement) => [
@@ -87,7 +88,8 @@ test('글꼴이 안 와도 사진은 나온다', async ({ page, context }) => {
   const room = await seedRoom(3);
   await enter(page, room);
   await page.goto(`/r/${room.code}`);
-  await page.getByRole('button', { name: '단체사진', exact: true }).click();
+  await page.getByRole('button', { name: /^메뉴/ }).click();
+  await page.getByRole('button', { name: /^단체사진/ }).click();
   await expect(page.getByRole('img', { name: '단체사진' })).toBeVisible({
     timeout: 15_000,
   });

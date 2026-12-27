@@ -1,12 +1,5 @@
 import type { SheepState } from '../api';
-import {
-  GROUND,
-  type Layout,
-  type Place,
-  signPlace,
-  SPEED,
-  UNIT,
-} from './geometry';
+import { GROUND, type Layout, type Place, SPEED, UNIT } from './geometry';
 import {
   distance,
   findSpot,
@@ -162,13 +155,7 @@ export class Flock {
     if (this.calm) return;
     this.mode = 'play';
     for (const actor of this.actors) if (actor.sleepy) this.walkHome(actor);
-    const plan = planPlay(
-      this.walkers(),
-      this.obstacles(),
-      Date.now(),
-      this.layout,
-      this.random,
-    );
+    const plan = planPlay(this.walkers(), Date.now(), this.layout, this.random);
     plan.forEach((path, i) => {
       const actor = this.actors[i];
       if (path) this.go(actor, path, false, () => this.rest(actor));
@@ -225,12 +212,7 @@ export class Flock {
     const others = this.actors
       .filter((other) => other !== actor)
       .flatMap((other) => [positionAt(other.path, now), other.path.to]);
-    const spot = findSpot(
-      want,
-      [...others, ...this.obstacles().map((path) => path.to)],
-      this.layout,
-      this.sizeAt,
-    );
+    const spot = findSpot(want, others, this.layout, this.sizeAt);
     this.glide(actor, spot, ms);
     this.rest(actor, ms + 1500);
   }
@@ -304,12 +286,7 @@ export class Flock {
     const others = this.actors
       .filter((other) => other !== actor)
       .map((other) => other.path.to);
-    const spot = findSpot(
-      slot,
-      [...others, ...this.obstacles().map((path) => path.to)],
-      this.layout,
-      this.sizeAt,
-    );
+    const spot = findSpot(slot, others, this.layout, this.sizeAt);
     const path = pathTo(
       { path: actor.path, speed: SPEED[actor.state] },
       spot,
@@ -338,7 +315,7 @@ export class Flock {
     const { path } = planArrival(
       { path: actor.path, speed: SPEED[actor.state] },
       slot,
-      [...others, ...this.obstacles()],
+      others,
       Date.now(),
       this.layout,
       false,
@@ -361,12 +338,6 @@ export class Flock {
     }));
   }
 
-  /** PC의 팻말도 피한다 */
-  private obstacles(): Path[] {
-    const sign = this.layout === 'pc' ? signPlace(this.actors.length) : null;
-    return sign ? [stay({ ...sign, size: sign.size * 0.55 })] : [];
-  }
-
   private stroll(actor: Actor) {
     if (this.mode !== 'play' || this.paused || actor.busy) return;
     const speed = SPEED[actor.state];
@@ -376,7 +347,7 @@ export class Flock {
       .map((other) => other.path);
     const path = planStroll(
       { path: actor.path, speed },
-      [...others, ...this.obstacles()],
+      others,
       Date.now(),
       this.layout,
       // 세 번 연속 못 찾으면 한 번 스치는 길까지는 간다

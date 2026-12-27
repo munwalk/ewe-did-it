@@ -392,20 +392,19 @@ export function MeadowScreen(props: MeadowScreenProps) {
     });
   }
   if (left > 0) {
-    add('sign', '친구 부르기', {
+    menu.push({
       name: '친구 부르기',
       note: seatsLeft(left),
       image: '/objects/sign.webp',
       onOpen: () => setSheet('invite'),
     });
   }
-  const openSettings = me ? () => setSheet('settings') : undefined;
-  if (openSettings) {
+  if (me) {
     menu.push({
       name: '설정',
       note: '이름, 목표, 요일, 배경, 되찾기 링크',
       icon: <GearIcon />,
-      onOpen: openSettings,
+      onOpen: () => setSheet('settings'),
     });
   }
 
@@ -422,10 +421,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
         stage={stage}
         view={view}
         onMenu={menu.length > 0 ? () => setSheet('menu') : undefined}
-        onSettings={openSettings}
-        onPhoto={openPhoto}
         hasNews={me !== null && me.unseenNews > 0}
-        onAlbum={openAlbum}
         newAlbum={isAlbumNew(code, year)}
       />
       <div className="actions">

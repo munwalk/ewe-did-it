@@ -1,31 +1,22 @@
 import { useSyncExternalStore } from 'react';
 import type { RoomView } from '../api';
 import type { Stage } from '../meadow/stage';
-import { AlbumIcon, CameraIcon, GearIcon, MenuIcon } from '../ui/icons';
-import { PC, REDUCED_MOTION, useMedia } from '../ui/useMedia';
+import { MenuIcon } from '../ui/icons';
+import { REDUCED_MOTION, useMedia } from '../ui/useMedia';
 import { countToday, headText } from './headText';
 
 interface TopBarProps {
   stage: Stage;
   view: RoomView;
-  /** 폰의 메뉴 버튼 */
   onMenu?: () => void;
-  /** PC의 설정 버튼. PC에서는 들판의 물건이 메뉴다 */
-  onSettings?: () => void;
-  /** PC의 단체사진 버튼 */
-  onPhoto?: () => void;
   hasNews: boolean;
-  /** PC의 앨범 버튼. 볼 수 있을 때만 있다 */
-  onAlbum?: () => void;
   /** 아직 안 열어본 앨범이 있다 */
   newAlbum: boolean;
 }
 
 export function TopBar(props: TopBarProps) {
-  const { stage, view, onMenu, onSettings, onPhoto, hasNews } = props;
-  const { onAlbum, newAlbum } = props;
+  const { stage, view, onMenu, hasNews, newAlbum } = props;
   useSyncExternalStore(stage.subscribe, stage.getVersion);
-  const pc = useMedia(PC);
   const calm = useMedia(REDUCED_MOTION);
   const { room, sheep } = view;
   const gathered = stage.flock.mode === 'line';
@@ -46,40 +37,7 @@ export function TopBar(props: TopBarProps) {
           {gathered ? '놀아!' : sheep.length === 1 ? '이리 와!' : '모여!'}
         </button>
       )}
-      {pc && onAlbum && (
-        <button
-          type="button"
-          className="round-button third"
-          aria-label={newAlbum ? '앨범, 새로 나왔어요' : '앨범'}
-          title="앨범"
-          onClick={onAlbum}
-        >
-          <AlbumIcon />
-          {newAlbum && <span className="red-dot" />}
-        </button>
-      )}
-      {pc && onPhoto && (
-        <button
-          type="button"
-          className="round-button second"
-          aria-label="단체사진"
-          title="단체사진"
-          onClick={onPhoto}
-        >
-          <CameraIcon />
-        </button>
-      )}
-      {pc && onSettings && (
-        <button
-          type="button"
-          className="round-button"
-          aria-label="설정"
-          onClick={onSettings}
-        >
-          <GearIcon />
-        </button>
-      )}
-      {!pc && onMenu && (
+      {onMenu && (
         <button
           type="button"
           className="round-button"

@@ -111,8 +111,7 @@ for (const [name, width, height] of SIZES) {
         "last_seen_at = now() - interval '9 days'",
       );
       await page.reload();
-      if (name !== 'pc')
-        await page.getByRole('button', { name: '메뉴' }).click();
+      await page.getByRole('button', { name: '메뉴' }).click();
       await page.getByRole('button', { name: /^설정/ }).click();
       const sheet = page.locator('dialog[open]');
       await expect(sheet.getByText('쉬는 날에는 안 해도')).toBeVisible();

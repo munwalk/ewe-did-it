@@ -8,7 +8,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 async function openHut(page: Page) {
   const pc = page.viewportSize()!.width > 1000;
-  // PC에는 메뉴가 없고 들판의 집을 누른다
+  // PC에서는 들판의 집을 바로 누른다
   if (!pc) await page.getByRole('button', { name: '메뉴' }).click();
   await page.getByRole('button', { name: /^뜨개방/ }).click();
 }
@@ -191,20 +191,27 @@ test('키보드로 양에게 말을 건다', async ({ page }) => {
   await expect(page.getByText('왔어?')).toBeVisible();
 });
 
-test('PC에서는 들판의 물건이 메뉴다', async ({ page }) => {
+test('PC에서는 들판의 물건과 메뉴 버튼으로 연다', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 810 });
   const room = await seedRoom(4);
   await enter(page, room);
   await page.goto(`/r/${room.code}`);
-  await expect(page.locator('.thing')).toHaveCount(5);
-  await expect(page.getByRole('button', { name: /^메뉴/ })).toHaveCount(0);
+  await expect(page.locator('.thing')).toHaveCount(4);
+  await expect(page.locator('.round-button')).toHaveCount(1);
 
   for (const [thing, title] of [
     ['우체통', '우체통'],
     ['친구 부르기', '친구 부르기'],
     ['설정', '설정'],
   ]) {
-    await page.getByRole('button', { name: thing, exact: true }).click();
+    if (thing === '우체통') {
+      await page.getByRole('button', { name: thing, exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: '메뉴' }).click();
+      await page
+        .getByRole('button', { name: new RegExp(`^${thing},`) })
+        .click();
+    }
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);

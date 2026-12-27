@@ -12,7 +12,7 @@ export interface Place {
 /** 띠 너비를 390px로 봤을 때 1%가 몇 px인지. 거리와 속도는 모두 이 기준이다 */
 export const UNIT = { x: 3.9, y: 8.44 };
 
-export type ThingKind = 'tree' | 'mailbox' | 'cottage' | 'tub' | 'sign';
+export type ThingKind = 'tree' | 'mailbox' | 'cottage' | 'tub';
 
 /** 그림 너비 = size x scale(px), 그림에서 바닥점이 있는 곳(0~1), 겹치는 순서 */
 export const THINGS: Record<
@@ -23,7 +23,6 @@ export const THINGS: Record<
   mailbox: { scale: 2.68, ax: 0.448, ay: 0.846, z: 22 },
   cottage: { scale: 4.01, ax: 0.445, ay: 0.84, z: 24 },
   tub: { scale: 3.44, ax: 0.453, ay: 0.69, z: 50 },
-  sign: { scale: 2.52, ax: 0.444, ay: 0.747, z: 77 },
 };
 
 const place = (x: number, y: number, size: number): Place => ({ x, y, size });
@@ -71,18 +70,6 @@ export const GROUND: Record<
     },
   },
 };
-
-const SIGNS = [
-  place(118, 60, 66),
-  place(118, 62, 62),
-  place(50, 50, 54),
-  place(104, 50, 54),
-];
-
-/** PC의 팻말 자리. 다섯 마리가 다 차면 없다 */
-export function signPlace(count: number): Place | null {
-  return SIGNS[Math.max(1, count) - 1] ?? null;
-}
 
 /** 물건 그림의 가운데쯤. 390px 기준 px */
 export function thingCenter(kind: 'tub' | 'cottage', at: Place) {

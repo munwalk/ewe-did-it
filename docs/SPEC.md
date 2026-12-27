@@ -273,7 +273,7 @@ IP마다 센다. Render에서는 `cf-connecting-ip`를 쓴다. 넘으면 `TOO_MA
 ### 디자인
 - 모양과 움직임은 `docs/prototype/index.html`(컴퓨터에만 있음)을 따른다. `docs/design/`은 예전 시안이다
 - 색: 버튼 #8C2F24, 글자 #1B270B, 씻기기 화면 #24508C
-- 글꼴(Google Fonts): 첫 화면 제목만 Gasoek One, 방 이름과 본문은 IBM Plex Sans KR, 이름표 Gaegu
+- 글꼴(Google Fonts): 첫 화면 제목만 Gasoek One, 방 이름은 Jua, 본문은 IBM Plex Sans KR, 이름표 Gaegu
 
 ## 안 만드는 것
 회원가입, 사진 인증, 푸시 알림, 랜덤 방, 랭킹.

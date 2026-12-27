@@ -47,7 +47,8 @@ test('움직임 줄이기면 날리지 않고 정도도 고르지 않는다', as
   await page.goto(`/r/${room.code}`);
   await expect(page.locator('.actor')).toHaveCount(1);
   await expect(page.locator('canvas')).toHaveCount(0);
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await page.getByRole('button', { name: '메뉴' }).click();
+  await page.getByRole('button', { name: /^설정/ }).click();
   await page.getByRole('button', { name: /^배경/ }).click();
   await expect(page.getByRole('button', { name: '봄' })).toBeVisible();
   await expect(page.getByText('눈 날리기')).toHaveCount(0);

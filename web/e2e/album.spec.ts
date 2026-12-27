@@ -59,15 +59,11 @@ for (const [name, width, height] of [
   test(`앨범을 처음부터 끝까지 넘긴다 ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openRoom(page);
-    if (name === 'PC') {
-      await page.getByRole('button', { name: '앨범, 새로 나왔어요' }).click();
-    } else {
-      // 저절로 뜨지 않고 빨간 점만 있다
-      await page.getByRole('button', { name: '메뉴, 앨범이 나왔어요' }).click();
-      const first = page.locator('.menu-item').first();
-      await expect(first).toContainText('올해 우리 양떼 돌아보기');
-      await first.click();
-    }
+    // 저절로 뜨지 않고 빨간 점만 있다
+    await page.getByRole('button', { name: '메뉴, 앨범이 나왔어요' }).click();
+    const first = page.locator('.menu-item').first();
+    await expect(first).toContainText('올해 우리 양떼 돌아보기');
+    await first.click();
     const next = page.getByRole('button', { name: '다음 장' });
     const big = page.locator('.album-big');
     for (const [i, text] of [
@@ -137,6 +133,7 @@ test('빠지는 장이 있으면 위쪽 칸도 준다', async ({ page }) => {
     washer: null,
     knits: { total: 0, gifted: 0, items: [] },
   });
-  await page.getByRole('button', { name: /^앨범/ }).click();
+  await page.getByRole('button', { name: /^메뉴/ }).click();
+  await page.getByRole('button', { name: /앨범,/ }).click();
   await expect(page.locator('.album-steps li')).toHaveCount(3);
 });
