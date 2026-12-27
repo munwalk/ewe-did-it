@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/user-attachments/assets/adb64b32-a5bc-4358-af34-17d09053bda5"><img src="docs/readme/banner.webp" width="840" alt="눈 덮인 들판에 양 다섯 마리가 서 있는 우리 양떼 소개 화면. 누르면 소개 영상이 열림"></a>
+<a href="https://github.com/user-attachments/assets/adb64b32-a5bc-4358-af34-17d09053bda5"><img src="docs/readme/banner.webp" width="840" alt="눈 덮인 들판에 양 다섯 마리가 서 있는 우리 양떼 소개 화면. 누르면 소개 영상이 열림"></a>&nbsp;
 
 <br>
 
