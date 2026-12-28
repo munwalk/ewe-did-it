@@ -151,6 +151,17 @@ npm run dev
 
 http://localhost:5173 을 열면 됨.
 
+### 놀이터
+
+폰 두 대를 나란히 열고 눌러보면서, DB 기록과 배지 횟수가 바뀌는 걸 바로 볼 수 있음. 다음 날이나 봄으로 시간을 넘길 수도 있음.
+
+```bash
+cd server
+npm run play
+```
+
+크롬이나 엣지로 http://ewe.localhost:4100 을 열면 됨. 전용 DB(`ewe_play`)를 따로 써서 개발용 데이터는 그대로임.
+
 <details>
 <summary><b>테스트 돌리기</b></summary>
 
