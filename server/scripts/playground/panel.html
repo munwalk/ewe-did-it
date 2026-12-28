@@ -97,7 +97,7 @@
 </div>
 <script type="module">
 const $ = (id) => document.getElementById(id);
-const PHONES = [['jieun', '지은'], ['minsu', '민수'], ['seoyeon', '서연'], ['hyunwoo', '현우'], ['haneul', '하늘'], ['guest', '손님']];
+const PHONES = [['doyo', '도요'], ['seoyun', '서윤'], ['minji', '민지'], ['gijeong', '기정'], ['gyuwon', '규원'], ['guest', '손님']];
 const LOOKS = { fluffy: '뽀송', dusty: '먼지', dirty: '꼬질', sulky: '삐짐', shorn: '털 깎음' };
 const DIRT = ['fluffy', 'dusty', 'dirty', 'sulky'];
 const STATUS = { here: '들판', resting: '쉬는 중', left: '나감' };
@@ -128,29 +128,29 @@ const up = (key) => ({ some }) => some((a, b) => b[key] > a[key]);
 const status = (from, to) => ({ some }) => some((a, b) => a.status === from && b.status === to);
 const TODO = [
   ['join', '입장하기', '새로 시작하는 방에서 이름과 목표를 적는다', ({ before, after }) => after.sheep.length > before.sheep.length],
-  ['checkin', '오늘 했어요', '민수: 9번이라 한 번이면 동메달', up('checkin')],
+  ['checkin', '오늘 했어요', '서윤: 9번이라 한 번이면 동메달', up('checkin')],
   ['undo', '인증 취소', '누르고 5초 안에 취소', ({ some }) => some((a, b) => b.checkin < a.checkin)],
-  ['wash', '친구 씻겨주기', '지은이가 현우를 욕조로. 현우 상태도 한 단계 바뀐다',
+  ['wash', '친구 씻겨주기', '도요가 기정이를 욕조로. 기정이 상태도 한 단계 바뀐다',
     ({ some, moved }) => !moved && up('wash_friend')({ some }) && some((a, b) => b.washed > a.washed && DIRT.indexOf(b.look) < DIRT.indexOf(a.look))],
   ['news', '소식 확인', '씻김이나 선물을 받은 친구 폰을 연다', ({ some }) => some((a, b) => b.unseen < a.unseen)],
   ['bath', '내 양 목욕', '더러운 내 양을 욕조에 넣고 "했어!"', up('bath')],
-  ['shear', '털 깎기', '지은이는 바로, 서연이는 한 번 인증한 다음', up('shear')],
-  ['knit', '옷 뜨기', '지은이 뜨개방. 양털이 20뭉치 있다', up('knit')],
+  ['shear', '털 깎기', '도요는 바로, 민지는 한 번 인증한 다음', up('shear')],
+  ['knit', '옷 뜨기', '도요 뜨개방. 양털이 20뭉치 있다', up('knit')],
   ['wear', '옷 갈아입기', '옷장에서 입거나 벗는다', ({ some }) => some((a, b) => a.owned === b.owned && String(a.wearing) !== String(b.wearing))],
   ['gift', '옷 선물하기', '받은 친구의 옷이 늘어난다', ({ some }) => up('gift')({ some }) && some((a, b) => b.owned > a.owned && b.unseen > a.unseen)],
   ['rainbow', '무지개 옷', '옷을 8벌 뜨기 전에 꼭 한 번 나온다', up('rainbow')],
   ['pet', '쓰다듬기', '양을 문지른다. 하루 한 번만 센다', up('pet')],
   ['shake', '친구 양 흔들기', '깨끗한 친구 양을 들고 흔든다. 하루 한 번만', up('shake')],
-  ['medal', '메달 받기', '지은이는 씻기기, 쓰다듬기, 흔들기가 9번', up('medals')],
-  ['color', '새 실 열기', '메달 3, 6, 10개. 지은이는 8개', ({ some }) => some((a, b) => [3, 6, 10].some((n) => a.medals < n && b.medals >= n))],
+  ['medal', '메달 받기', '도요는 씻기기, 쓰다듬기, 흔들기가 9번', up('medals')],
+  ['color', '새 실 열기', '메달 3, 6, 10개. 도요는 8개', ({ some }) => some((a, b) => [3, 6, 10].some((n) => a.medals < n && b.medals >= n))],
   ['party', '다 같이 한 날', '들판의 양이 모두 인증한다', ({ after }) => { const here = after.sheep.filter((s) => s.status === 'here'); return here.length > 1 && here.every((s) => s.checked_in); }],
   ['dirty', '안 하면 꼬질꼬질', '"다음 날"을 누른다', ({ some, moved }) => moved && some((a, b) => DIRT.indexOf(b.look) > DIRT.indexOf(a.look))],
   ['profile', '이름, 목표, 요일 바꾸기', '설정에서 바꾼다', ({ some }) => some((a, b) => a.nickname !== b.nickname || a.goal !== b.goal || a.days !== b.days)],
-  ['rest', '친구 양 쉬게 하기', '지은이 폰에서. 현우가 10일째 안 왔다', status('here', 'resting')],
-  ['back', '쉬던 양 돌아오기', '쉬게 한 다음 현우 폰을 연다', status('resting', 'here')],
+  ['rest', '친구 양 쉬게 하기', '도요 폰에서. 기정이가 10일째 안 왔다', status('here', 'resting')],
+  ['back', '쉬던 양 돌아오기', '쉬게 한 다음 기정이 폰을 연다', status('resting', 'here')],
   ['leave', '방에서 나가기', '설정 맨 아래', status('here', 'left')],
   ['full', '꽉 찬 방', '직접: 손님 폰으로 다섯 마리 방을 연다'],
-  ['recover', '되찾기 링크', '직접: 지은이 설정에서 복사해, 주소의 jieun을 guest로 바꿔 연다'],
+  ['recover', '되찾기 링크', '직접: 도요 설정에서 복사해, 주소의 doyo를 guest로 바꿔 연다'],
   ['stamps', '도장 달력', '직접: 메뉴의 내 기록'],
   ['album', '앨범', '직접: 12월 20일부터 1월 31일까지'],
   ['photo', '단체사진', '직접: 지금 상태 그대로 찍히는지'],

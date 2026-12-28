@@ -13,7 +13,7 @@ const PORT = Number(process.env.PLAY_PORT ?? 4100);
 const DB_NAME = 'ewe_play';
 /** 쿠키는 포트가 아니라 주소로 나뉜다. 폰마다 주소가 달라야 서로 다른 사람이 된다 */
 const PANEL_HOST = 'ewe.localhost';
-const PHONES = ['jieun', 'minsu', 'seoyeon', 'hyunwoo', 'haneul', 'guest'];
+const PHONES = ['doyo', 'seoyun', 'minji', 'gijeong', 'gyuwon', 'guest'];
 
 const devUrl = process.env.DATABASE_URL;
 if (!devUrl || !['127.0.0.1', 'localhost'].includes(new URL(devUrl).hostname)) {

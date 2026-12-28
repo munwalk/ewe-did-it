@@ -14,28 +14,28 @@ import { hashToken } from '../../dist-play/sheep/token.js';
  */
 const FLOCK = [
   {
-    nickname: '지은',
+    nickname: '도요',
     goal: '책 10쪽',
     missed: 0,
     checkins: 189,
     shears: 25,
     pets: 9,
     shakes: 9,
-    // 하늘이를 씻겨준 횟수
+    // 규원이를 씻겨준 횟수
     washes: 9,
   },
   {
-    nickname: '민수',
+    nickname: '서윤',
     goal: '6시 기상',
     missed: 1,
     checkins: 9,
     bathed: 2,
     shears: 1,
   },
-  { nickname: '서연', goal: '영어 단어', missed: 4, checkins: 6 },
-  { nickname: '현우', goal: '운동', missed: 9, checkins: 5, away: 10 },
+  { nickname: '민지', goal: '영어 단어', missed: 4, checkins: 6 },
+  { nickname: '기정', goal: '운동', missed: 9, checkins: 5, away: 10 },
   {
-    nickname: '하늘',
+    nickname: '규원',
     goal: '물 2리터',
     missed: -1,
     checkins: 35,
@@ -44,12 +44,12 @@ const FLOCK = [
   },
 ];
 
-/** 지은이 옷장. 양말은 하늘이가 떠준 것이다 */
+/** 도요 옷장. 양말은 규원이가 떠준 것이다 */
 const CLOSET = [
-  { maker: '지은', kind: 'scarf', color: 'navy', worn: true },
-  { maker: '지은', kind: 'hat', color: 'mustard', worn: true },
-  { maker: '지은', kind: 'hat', color: 'green', worn: false },
-  { maker: '하늘', kind: 'socks', color: 'green', worn: false },
+  { maker: '도요', kind: 'scarf', color: 'navy', worn: true },
+  { maker: '도요', kind: 'hat', color: 'mustard', worn: true },
+  { maker: '도요', kind: 'hat', color: 'green', worn: false },
+  { maker: '규원', kind: 'socks', color: 'green', worn: false },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -145,16 +145,16 @@ async function fillFlock(db) {
     await db.query(
       `INSERT INTO washes (sheep_id, washer_id, washed_on, seen_at, created_at)
        VALUES ($1, $2, $3, $4, $4)`,
-      [ids['하늘'], ids['지은'], addDays(today, -40 - n), at],
+      [ids['규원'], ids['도요'], addDays(today, -40 - n), at],
     );
   }
   for (const [i, { maker, kind, color, worn }] of CLOSET.entries()) {
     const at = ago(30 - i);
-    const giftedAt = maker === '지은' ? null : at;
+    const giftedAt = maker === '도요' ? null : at;
     await db.query(
       `INSERT INTO knits (maker_id, owner_id, kind, color, worn, gifted_at, seen_at, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, $6, $7)`,
-      [ids[maker], ids['지은'], kind, color, worn, giftedAt, at],
+      [ids[maker], ids['도요'], kind, color, worn, giftedAt, at],
     );
   }
   return { code: room.code, tokens };
@@ -185,7 +185,7 @@ function seenMedals({ nickname, ...sheep }) {
     shear: (sheep.shears ?? 0) + (sheep.shorn ? 1 : 0),
     pet: sheep.pets ?? 0,
     knit: made.length,
-    gift: made.filter(({ maker }) => maker !== '지은').length,
+    gift: made.filter(({ maker }) => maker !== '도요').length,
     shake: sheep.shakes ?? 0,
   };
   return Object.fromEntries(
