@@ -19,7 +19,7 @@ export const THINGS: Record<
   ThingKind,
   { scale: number; ax: number; ay: number; z: number }
 > = {
-  tree: { scale: 3.29, ax: 0.464, ay: 0.879, z: 20 },
+  tree: { scale: 3.9, ax: 0.464, ay: 0.879, z: 20 },
   mailbox: { scale: 2.68, ax: 0.448, ay: 0.846, z: 22 },
   cottage: { scale: 4.01, ax: 0.445, ay: 0.84, z: 24 },
   tub: { scale: 3.44, ax: 0.453, ay: 0.69, z: 50 },

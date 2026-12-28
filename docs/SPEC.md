@@ -195,7 +195,7 @@
 - 쿠키가 없어도 볼 수 있다. 이때 `me`는 `null`이고 `canWash`는 모두 `false`다
 - 상태는 서버에서 계산해서 준다. 털 깎은 날은 `shorn`
 - 양마다: 상태, 내가 지금 씻길 수 있는지(`canWash`), 오늘 인증했는지(`checkedInToday`), 하는 요일(`days`), 오늘이 쉬는 날인지(`restingToday`), 입은 옷(`wearing`: kind, color, pattern, accent)
-- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 색마다 필요한 메달 수(`colorMedals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days), 이번 달 도장 수(`monthStamps`), 지금 볼 수 있는 앨범의 해(`album`, 없으면 `null`)
+- `me`: 내 양 id, 오늘 인증했는지, 털이 자란 칸(`fur`), 안 본 소식 수(`unseenNews`), 받은 메달 수(`medals`), 배지마다 받은 단계(`tiers`), 색마다 필요한 메달 수(`colorMedals`), 아직 축하를 안 본 메달(`newMedals`), 축하를 한 번도 안 봤는지(`firstMedals`), 쉬게 할 수 있는 친구(`awayFriends`: sheepId, days), 이번 달 도장 수(`monthStamps`), 지금 볼 수 있는 앨범의 해(`album`, 없으면 `null`)
 - `today`: 서버가 정한 오늘 날짜. `untilTomorrow`: 자정까지 남은 시간(ms). 화면은 폰 시계를 믿지 않는다. 계절과 밤도 이 둘로 계산한다
 - `resting`: 쉬던 내 양이 아직 못 돌아왔으면 이름과 이유(`ROOM_FULL`, `NICKNAME_TAKEN`). 이때 `me`는 `null`이다. 쉬는 양으로 다른 요청을 하면 `RESTING`
 - 옷을 누가 떴는지는 옷장에서만 보여준다

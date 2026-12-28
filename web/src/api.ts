@@ -61,6 +61,8 @@ export interface Me {
   unseenNews: number;
   /** 지금까지 받은 메달 수 */
   medals: number;
+  /** 배지마다 받은 단계. 0은 없음, 3은 금 */
+  tiers: Record<BadgeKey, number>;
   colorMedals: ColorMedals;
   /** 아직 축하를 안 본 메달 */
   newMedals: Medal[];

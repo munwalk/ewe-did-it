@@ -1352,6 +1352,16 @@ h1 {
   margin: 0 -4px;
 }
 
+.menu-item .apple-tree {
+  flex: none;
+  width: 72px;
+  margin: 0 -4px;
+}
+
+.menu-item .apple-tree > img:first-child {
+  margin: 0;
+}
+
 .menu-item .icon {
   flex: none;
   width: 34px;
@@ -1499,6 +1509,10 @@ form .recovery {
 
 .medal-popup p {
   margin: 4px 0 18px;
+}
+
+.medal-popup p + p {
+  margin-top: -12px;
 }
 
 /* ---------- 도장 달력 ---------- */
@@ -1881,6 +1895,35 @@ form .recovery {
 
 .thing[data-news='true'] img {
   animation: nudge 4s ease-in-out infinite;
+}
+
+/* 받은 메달만큼 사과가 달린 나무 */
+.apple-tree {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+
+.apple-tree .apple {
+  position: absolute;
+  width: 11%;
+  height: auto;
+  margin: 0;
+  translate: -50% -50%;
+  transform-origin: 50% 20%;
+}
+
+.apple[data-fresh='true'] {
+  animation: apple-pop 0.4s ease-out;
+}
+
+@keyframes apple-pop {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.25);
+  }
 }
 
 /* 그림 둘레의 빈 곳은 눌리지 않게 한다 */

@@ -1,3 +1,4 @@
+import { AppleTree, type TreeApple } from '../badges/AppleTree';
 import { useMedia, PC } from '../ui/useMedia';
 import { GROUND, type Place, THINGS, type ThingKind, UNIT } from './geometry';
 import type { Stage } from './stage';
@@ -20,13 +21,14 @@ interface ThingsProps {
   stage: Stage;
   menu: ThingMenu;
   hasNews: boolean;
+  apples: TreeApple[];
 }
 
 /**
  * 들판의 물건. PC에서는 늘 보이고 누르면 열린다.
  * 폰에서는 양을 들었을 때 데려갈 곳만 나타난다
  */
-export function Things({ stage, menu, hasNews }: ThingsProps) {
+export function Things({ stage, menu, hasNews, apples }: ThingsProps) {
   const pc = useMedia(PC);
   const { held } = stage.hand;
   const over = held?.over;
@@ -57,13 +59,16 @@ export function Things({ stage, menu, hasNews }: ThingsProps) {
       'data-news': news,
       style: placeOf(kind, at),
     };
-    const picture = (
-      <img
-        src={news ? '/objects/mailbox_new.webp' : IMAGES[kind]}
-        alt=""
-        draggable={false}
-      />
-    );
+    const picture =
+      kind === 'tree' ? (
+        <AppleTree apples={apples} />
+      ) : (
+        <img
+          src={news ? '/objects/mailbox_letter.webp' : IMAGES[kind]}
+          alt=""
+          draggable={false}
+        />
+      );
     const item = menu[kind];
     if (!item) {
       return (

@@ -10,6 +10,7 @@ import {
   countMedals,
   getNewMedals,
   getTier,
+  getTiers,
   MEDAL_STEPS,
   mergeSeen,
   type SeenMedals,
@@ -32,7 +33,7 @@ export class BadgesService {
     };
   }
 
-  /** 들판에서 보여줄 것: 받은 메달 수와 아직 축하를 안 본 메달 */
+  /** 들판에서 보여줄 것: 받은 메달 수, 배지마다 받은 단계, 아직 축하를 안 본 메달 */
   async summary(sheepId: string) {
     const [counts, { medalsSeen }] = await Promise.all([
       this.count(this.prisma, sheepId),
@@ -43,6 +44,7 @@ export class BadgesService {
     ]);
     return {
       medals: countMedals(counts),
+      tiers: getTiers(counts),
       newMedals: getNewMedals(counts, (medalsSeen ?? {}) as SeenMedals),
       /** 축하를 한 번도 안 봤다. 새 메달이 여러 개면 한 번에 알린다 */
       firstMedals: medalsSeen === null,

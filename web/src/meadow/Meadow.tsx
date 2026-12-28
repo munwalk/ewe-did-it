@@ -23,6 +23,7 @@ import { daysText } from '../room/days';
 import { useShortTags } from './useShortTags';
 import { isSleepy } from './sleep';
 import type { Move, Stage } from './stage';
+import type { TreeApple } from '../badges/AppleTree';
 import { type ThingMenu, Things } from './Things';
 
 interface MeadowProps {
@@ -33,6 +34,8 @@ interface MeadowProps {
   covered: boolean;
   /** PC에서 들판의 물건을 눌렀을 때 */
   menu: ThingMenu;
+  /** 나무에 달린 사과 */
+  apples: TreeApple[];
 }
 
 /** 양 그림을 놓는 상자의 너비. 실제 크기는 scale로 맞춘다 */
@@ -104,7 +107,7 @@ function useMove(
 }
 
 export function Meadow(props: MeadowProps) {
-  const { stage, info, view, covered, menu } = props;
+  const { stage, info, view, covered, menu, apples } = props;
   useSyncExternalStore(stage.subscribe, stage.getVersion);
   const [scene, scale] = useScale();
   const layout = useMedia(PC) ? 'pc' : 'phone';
@@ -177,6 +180,7 @@ export function Meadow(props: MeadowProps) {
       <Things
         stage={stage}
         menu={menu}
+        apples={apples}
         hasNews={view.me !== null && view.me.unseenNews > 0}
       />
       <ul className="flock">

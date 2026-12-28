@@ -67,6 +67,16 @@ function room(count: number, me: number | null = null, checkedIn = false) {
             fur: 0,
             unseenNews: 0,
             medals: 0,
+            tiers: {
+              checkin: 0,
+              wash_friend: 0,
+              bath: 0,
+              shear: 0,
+              pet: 0,
+              knit: 0,
+              gift: 0,
+              shake: 0,
+            },
             monthStamps: 0,
             album: null,
             colorMedals: COLOR_MEDALS,
@@ -750,6 +760,7 @@ it('메달을 받으면 한 번 크게 알리고 배지 창으로 이어진다',
     medals: 3,
     newMedals: [{ key: 'shear', tier: 2, step: 3 }],
   });
+  view.me!.tiers.shear = 2;
   replies['/badges/seen'] = noContent;
   replies['GET /api/rooms/' + CODE + '/me/badges'] = () =>
     json({
@@ -763,6 +774,7 @@ it('메달을 받으면 한 번 크게 알리고 배지 창으로 이어진다',
   expect(screen.getByText('내 양 털 깎기 3번')).toBeTruthy();
   // 메달 3개째라 분홍이 열렸다
   expect(screen.getByText('분홍 실이 열렸어요!')).toBeTruthy();
+  expect(screen.getByText('나무에 은사과가 열렸어요!')).toBeTruthy();
   expect(seenMedals()).toEqual([]);
   await userEvent.click(await button('배지 보기'));
   expect(seenMedals()).toEqual([{ tiers: { shear: 2 } }]);

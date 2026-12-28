@@ -14,6 +14,7 @@ import {
   type Sheep,
   type SheepState,
 } from '../api';
+import { AppleTree } from '../badges/AppleTree';
 import { MedalPopup } from '../badges/MedalPopup';
 import { useNewMedals } from '../badges/useNewMedals';
 import { usePlays } from '../badges/usePlays';
@@ -319,7 +320,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
   );
 
   // 메달은 취소할 수 있는 시간과 축하가 끝난 다음에 보여준다
-  const [medals, closeMedals, medalCount] = useNewMedals(
+  const [medals, closeMedals, medalCount, apples] = useNewMedals(
     code,
     stage,
     me,
@@ -367,14 +368,14 @@ export function MeadowScreen(props: MeadowScreenProps) {
           ? `새 소식이 ${counted(me.unseenNews, '개')} 있어요`
           : '새 소식이 없어요',
       image: me.unseenNews
-        ? '/objects/mailbox_new.webp'
+        ? '/objects/mailbox_letter.webp'
         : '/objects/mailbox.webp',
       onOpen: () => setSheet('news'),
     });
     add('tree', '내 기록', {
       name: '내 기록',
       note: `이번 달 ${me.monthStamps}번 · 메달 ${me.medals}개`,
-      image: '/objects/badge_tree.webp',
+      icon: <AppleTree apples={apples} />,
       onOpen: () => {
         setRecordTab('stamps');
         setSheet('records');
@@ -416,6 +417,7 @@ export function MeadowScreen(props: MeadowScreenProps) {
         view={view}
         covered={covered}
         menu={things}
+        apples={apples}
       />
       <TopBar
         stage={stage}

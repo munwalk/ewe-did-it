@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { Medal } from '../api';
 import { type BaseColor, COLOR_NAME } from '../sheep/sprites';
 import { useDialog, useDismissOutside } from '../ui/useDialog';
+import { appleName } from './apples';
 import { BADGES, medalName } from './badge';
 import { MedalImage } from './MedalImage';
 
@@ -41,6 +42,11 @@ export function MedalPopup(props: MedalPopupProps) {
         {medals.length > 1
           ? '그동안 한 것도 다 세어뒀어요'
           : `${rule} ${best.step}${unit}`}
+      </p>
+      <p>
+        {medals.length > 1
+          ? '나무에 사과가 열렸어요!'
+          : `나무에 ${appleName(best.tier)}가 열렸어요!`}
       </p>
       {opened.length > 0 && (
         <p>

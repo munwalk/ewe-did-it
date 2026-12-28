@@ -22,6 +22,12 @@ export function getTier(key: BadgeKey, count: number): number {
   return MEDAL_STEPS[key].filter((step) => count >= step).length;
 }
 
+/** 배지마다 받은 단계. 나무에 사과를 달 때 쓴다 */
+export const getTiers = (counts: BadgeCounts) =>
+  Object.fromEntries(
+    BADGE_KEYS.map((key) => [key, getTier(key, counts[key])]),
+  ) as Record<BadgeKey, number>;
+
 /** 배지를 통틀어 받은 메달 수. 새 색도 이 수로 열린다 */
 export const countMedals = (counts: BadgeCounts) =>
   BADGE_KEYS.reduce((sum, key) => sum + getTier(key, counts[key]), 0);

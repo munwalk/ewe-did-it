@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type BadgeKey, type Me, type Medal } from '../api';
 import type { Stage } from '../meadow/stage';
+import { type Apple, applesOn } from './apples';
+import type { TreeApple } from './AppleTree';
 
 const DELAY_MS = 1500;
-const nameOf = ({ key, tier }: Medal) => `${key} ${tier}`;
+const nameOf = ({ key, tier }: Apple) => `${key} ${tier}`;
 
 /**
  * 아직 축하를 안 본 메달을 하나씩 준다. ready일 때 잠깐 뒤에 나온다.
  * 배지가 처음 생긴 날에는 받은 메달을 한 번에 준다.
  * 세 번째 값은 지금 보여주는 메달까지 센 수다. 뒤에 기다리는 메달은 뺀다.
+ * 네 번째 값은 나무에 단 사과다. 축하 창을 닫아야 달린다.
  */
 export function useNewMedals(
   code: string,
@@ -52,5 +55,11 @@ export function useNewMedals(
 
   const names = shown?.map(nameOf) ?? [];
   const waiting = left.filter((medal) => !names.includes(nameOf(medal)));
-  return [shown, close, (me?.medals ?? 0) - waiting.length] as const;
+  const apples: TreeApple[] = me
+    ? applesOn(me.tiers, left).map((apple) => ({
+        ...apple,
+        fresh: closed.includes(nameOf(apple)),
+      }))
+    : [];
+  return [shown, close, (me?.medals ?? 0) - waiting.length, apples] as const;
 }

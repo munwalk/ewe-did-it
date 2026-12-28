@@ -3,6 +3,7 @@ import {
   countMedals,
   getNewMedals,
   getTier,
+  getTiers,
   mergeSeen,
 } from './medal-rule.js';
 
@@ -27,6 +28,14 @@ it.each([
   [99, 3],
 ])('오늘 했어요 %i번이면 메달 %i개', (count, tier) => {
   expect(getTier('checkin', count)).toBe(tier);
+});
+
+it('배지마다 받은 단계를 알려준다', () => {
+  expect(getTiers({ ...none, checkin: 21, knit: 5 })).toEqual({
+    ...none,
+    checkin: 2,
+    knit: 3,
+  });
 });
 
 it('안 본 메달만 알려준다', () => {
