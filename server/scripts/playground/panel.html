@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>놀이터 | 우리 양떼</title>
+<link rel="icon" href="/favicon.png" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" />
+<style>
+  :root { --ink: #1b270b; --red: #8c2f24; --line: #d9dccb; --soft: #5c6650; --paper: #f6f6ee; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; gap: 20px; padding: 16px; overflow: hidden;
+    background: var(--paper); color: var(--ink); font: 14px/1.5 'IBM Plex Sans KR', sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button, select, input[type='date'] { min-height: 34px; padding: 4px 12px; border: 1px solid #b9bfa6;
+    border-radius: 8px; background: #fff; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.main { background: var(--red); border-color: var(--red); color: #fff; }
+  :focus-visible { outline: 3px solid #24508c; outline-offset: 2px; }
+  h1, h2 { margin: 0; font-size: 16px; }
+  .phones { display: flex; gap: 16px; flex: none; }
+  .phone { display: flex; flex-direction: column; gap: 8px; }
+  .phone header { display: flex; gap: 6px; }
+  .phone select { flex: 1; min-width: 0; font-weight: 600; }
+  .phone a { align-self: center; color: inherit; white-space: nowrap; }
+  .screen { flex: none; overflow: hidden; border-radius: 18px; border: 1px solid #b9bfa6; background: #fff; }
+  iframe { display: block; width: 390px; height: 844px; border: 0; transform-origin: 0 0; }
+  .phone.pc iframe { width: 1440px; height: 810px; }
+  /* PC 화면은 넓어서 기록을 아래로 내린다 */
+  body:has(.phone.pc) { height: auto; min-height: 100vh; flex-direction: column; overflow: auto; }
+  body:has(.phone.pc) .phones { flex-wrap: wrap; }
+  body:has(.phone.pc) .side { min-width: 0; overflow: visible; }
+  .side { flex: 1; min-width: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding-right: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .now { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .hint { margin: 4px 0 0; color: var(--soft); }
+  #check { font-weight: 600; }
+  .bad { color: #b3140a; font-weight: 700; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  tbody th { text-align: left; font-weight: 400; color: var(--soft); }
+  td small { color: var(--soft); }
+  td.changed { background: #ffe39a; }
+  .gone { opacity: .5; }
+  ol, ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  #log { max-height: 190px; overflow-y: auto; }
+  #log li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+  #log time { color: var(--soft); margin-right: 8px; }
+  #todo { columns: 2 260px; column-gap: 20px; }
+  #todo li { break-inside: avoid; padding: 4px 0; }
+  #todo label { display: flex; gap: 8px; align-items: flex-start; }
+  #todo small { display: block; color: var(--soft); }
+  #todo input { margin-top: 4px; accent-color: var(--red); }
+  @media (max-width: 1150px) {
+    body { height: auto; min-height: 100vh; flex-direction: column; overflow: auto; }
+    .side { min-width: 0; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<main class="phones" id="phones"></main>
+<div class="side">
+  <section>
+    <div class="row">
+      <span class="now" id="now"></span>
+      <button data-jump="night">밤 9시로</button>
+      <button class="main" data-jump="1">다음 날</button>
+      <button data-jump="7">일주일 뒤</button>
+      <label>날짜로 <input type="date" id="date" /></label>
+    </div>
+    <div class="row" style="margin-top: 8px">
+      <select id="room" aria-label="방">
+        <option value="flock">다섯 마리 방</option>
+        <option value="empty">새로 시작하는 방</option>
+      </select>
+      <button id="restart">방을 새로 만들기</button>
+    </div>
+    <p class="hint">시간은 앞으로만 가요. 되돌리려면 방을 새로 만드세요.</p>
+  </section>
+  <section>
+    <h2>DB에 남은 기록</h2>
+    <p class="hint" id="check" role="status"></p>
+    <div class="table"><table id="table"></table></div>
+  </section>
+  <section>
+    <h2>방금 바뀐 것</h2>
+    <ol id="log"></ol>
+  </section>
+  <section>
+    <h2>확인 목록 <span id="count"></span></h2>
+    <p class="hint">DB가 정말 바뀌면 저절로 체크돼요. "직접"은 눈으로 보고 체크하세요.</p>
+    <ul id="todo"></ul>
+  </section>
+</div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const PHONES = [['jieun', '지은'], ['minsu', '민수'], ['seoyeon', '서연'], ['hyunwoo', '현우'], ['haneul', '하늘'], ['guest', '손님']];
+const LOOKS = { fluffy: '뽀송', dusty: '먼지', dirty: '꼬질', sulky: '삐짐', shorn: '털 깎음' };
+const DIRT = ['fluffy', 'dusty', 'dirty', 'sulky'];
+const STATUS = { here: '들판', resting: '쉬는 중', left: '나감' };
+const KINDS = { scarf: '목도리', hat: '모자', socks: '양말' };
+const COLORS = { navy: '남색', mustard: '겨자', green: '초록', pink: '분홍', sky: '하늘', purple: '보라', rainbow: '무지개' };
+const TIERS = ['', '동', '은', '금'];
+const BADGES = { checkin: '오늘 했어요', wash_friend: '친구 씻기기', bath: '내 양 목욕', shear: '털 깎기', pet: '쓰다듬기', knit: '옷 뜨기', gift: '선물하기', shake: '흔들기' };
+
+const wearing = (s) => s.wearing.map((it) => { const [kind, color] = it.split(':'); return `${COLORS[color]} ${KINDS[kind]}`; }).join(', ') || '없음';
+const ROWS = [
+  ['상태', (s) => s.status === 'here' ? LOOKS[s.look] : STATUS[s.status]],
+  ['밀린 날', (s) => `${s.missed}일`],
+  ['오늘 인증', (s) => s.checked_in ? '함' : '안 함'],
+  ['털 칸', (s) => `${s.fur}/7`],
+  ['양털', (s) => `${s.wool}뭉치`],
+  ['입은 옷', wearing],
+  ['가진 옷', (s) => `${s.owned}벌`],
+  ['안 본 소식', (s) => `${s.unseen}개`],
+  ...Object.entries(BADGES).map(([key, label]) => [label, (s) => {
+    const next = s.steps[key][s.tiers[key]];
+    return `${s[key]}${next ? `/${next}` : ''}${s.tiers[key] ? ` ${TIERS[s.tiers[key]]}` : ''}`;
+  }]),
+  ['메달', (s) => `${s.medals}개`],
+];
+
+// before와 after를 비교해서 정말 일어났는지 본다. some은 한 마리라도 그러면 참이다
+const up = (key) => ({ some }) => some((a, b) => b[key] > a[key]);
+const status = (from, to) => ({ some }) => some((a, b) => a.status === from && b.status === to);
+const TODO = [
+  ['join', '입장하기', '새로 시작하는 방에서 이름과 목표를 적는다', ({ before, after }) => after.sheep.length > before.sheep.length],
+  ['checkin', '오늘 했어요', '민수: 9번이라 한 번이면 동메달', up('checkin')],
+  ['undo', '인증 취소', '누르고 5초 안에 취소', ({ some }) => some((a, b) => b.checkin < a.checkin)],
+  ['wash', '친구 씻겨주기', '지은이가 현우를 욕조로. 현우 상태도 한 단계 바뀐다',
+    ({ some, moved }) => !moved && up('wash_friend')({ some }) && some((a, b) => b.washed > a.washed && DIRT.indexOf(b.look) < DIRT.indexOf(a.look))],
+  ['news', '소식 확인', '씻김이나 선물을 받은 친구 폰을 연다', ({ some }) => some((a, b) => b.unseen < a.unseen)],
+  ['bath', '내 양 목욕', '더러운 내 양을 욕조에 넣고 "했어!"', up('bath')],
+  ['shear', '털 깎기', '지은이는 바로, 서연이는 한 번 인증한 다음', up('shear')],
+  ['knit', '옷 뜨기', '지은이 뜨개방. 양털이 20뭉치 있다', up('knit')],
+  ['wear', '옷 갈아입기', '옷장에서 입거나 벗는다', ({ some }) => some((a, b) => a.owned === b.owned && String(a.wearing) !== String(b.wearing))],
+  ['gift', '옷 선물하기', '받은 친구의 옷이 늘어난다', ({ some }) => up('gift')({ some }) && some((a, b) => b.owned > a.owned && b.unseen > a.unseen)],
+  ['rainbow', '무지개 옷', '옷을 8벌 뜨기 전에 꼭 한 번 나온다', up('rainbow')],
+  ['pet', '쓰다듬기', '양을 문지른다. 하루 한 번만 센다', up('pet')],
+  ['shake', '친구 양 흔들기', '깨끗한 친구 양을 들고 흔든다. 하루 한 번만', up('shake')],
+  ['medal', '메달 받기', '지은이는 씻기기, 쓰다듬기, 흔들기가 9번', up('medals')],
+  ['color', '새 실 열기', '메달 3, 6, 10개. 지은이는 8개', ({ some }) => some((a, b) => [3, 6, 10].some((n) => a.medals < n && b.medals >= n))],
+  ['party', '다 같이 한 날', '들판의 양이 모두 인증한다', ({ after }) => { const here = after.sheep.filter((s) => s.status === 'here'); return here.length > 1 && here.every((s) => s.checked_in); }],
+  ['dirty', '안 하면 꼬질꼬질', '"다음 날"을 누른다', ({ some, moved }) => moved && some((a, b) => DIRT.indexOf(b.look) > DIRT.indexOf(a.look))],
+  ['profile', '이름, 목표, 요일 바꾸기', '설정에서 바꾼다', ({ some }) => some((a, b) => a.nickname !== b.nickname || a.goal !== b.goal || a.days !== b.days)],
+  ['rest', '친구 양 쉬게 하기', '지은이 폰에서. 현우가 10일째 안 왔다', status('here', 'resting')],
+  ['back', '쉬던 양 돌아오기', '쉬게 한 다음 현우 폰을 연다', status('resting', 'here')],
+  ['leave', '방에서 나가기', '설정 맨 아래', status('here', 'left')],
+  ['full', '꽉 찬 방', '직접: 손님 폰으로 다섯 마리 방을 연다'],
+  ['recover', '되찾기 링크', '직접: 지은이 설정에서 복사해, 주소의 jieun을 guest로 바꿔 연다'],
+  ['stamps', '도장 달력', '직접: 메뉴의 내 기록'],
+  ['album', '앨범', '직접: 12월 20일부터 1월 31일까지'],
+  ['photo', '단체사진', '직접: 지금 상태 그대로 찍히는지'],
+  ['sleep', '밤에 자는 양', '직접: "밤 9시로"를 누른다. 한 양만 잔다'],
+  ['season', '계절과 배경', '직접: 날짜를 봄이나 여름으로 옮긴다'],
+  ['wide', 'PC 화면', '직접: 폰 위의 "PC로 보기"를 누른다'],
+];
+
+const DONE_KEY = 'play:done';
+const done = new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]'));
+const phones = [0, 1];
+let last, openCode, jumping = false, turn = 0;
+
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, props);
+const roomKey = () => $('room').value;
+const phoneUrl = (host) => `http://${host}.${location.host}/play/enter?room=${roomKey()}`;
+
+function openPhone(n) {
+  const frame = $(`frame${n}`), url = phoneUrl(PHONES[phones[n]][0]);
+  frame.src = url;
+  $(`wide${n}`).href = url;
+}
+const openPhones = () => phones.forEach((_, n) => openPhone(n));
+
+phones.forEach((phone, n) => {
+  const box = el('section', undefined, { className: 'phone' });
+  const head = el('header');
+  const pick = el('select');
+  pick.setAttribute('aria-label', `폰 ${n + 1}`);
+  PHONES.forEach(([, name], i) => pick.append(el('option', `${name}의 폰`, { value: i, selected: i === phone })));
+  pick.onchange = () => {
+    // 같은 폰을 둘 다 열면 친구끼리 주고받는 걸 볼 수 없어서 서로 바꾼다
+    const other = 1 - n, next = Number(pick.value);
+    if (phones[other] === next) {
+      phones[other] = phones[n];
+      document.querySelectorAll('.phone select')[other].value = phones[other];
+      openPhone(other);
+    }
+    phones[n] = next;
+    openPhone(n);
+  };
+  const reload = el('button', '새로고침', { onclick: () => openPhone(n) });
+  const size = el('button', 'PC로 보기');
+  size.onclick = () => {
+    size.textContent = box.classList.toggle('pc') ? '폰으로 보기' : 'PC로 보기';
+    fit();
+  };
+  const wide = el('a', '새 탭', { id: `wide${n}`, target: '_blank' });
+  head.append(pick, size, reload, wide);
+  const screen = el('div', undefined, { className: 'screen' });
+  const frame = el('iframe', undefined, { id: `frame${n}`, title: `폰 ${n + 1}` });
+  frame.allow = 'clipboard-write; clipboard-read; web-share';
+  screen.append(frame);
+  box.append(head, screen);
+  $('phones').append(box);
+});
+
+function fit() {
+  document.querySelectorAll('.phone').forEach((phone) => {
+    // 창이 좁거나 확대해 둬도 앱에는 늘 이 크기로 보인다
+    const [width, height] = phone.classList.contains('pc') ? [1440, 810] : [390, 844];
+    const room = Math.max(0.6, (innerHeight - 76) / height);
+    const scale = Math.min(1, room, (document.documentElement.clientWidth - 32) / width);
+    const screen = phone.querySelector('.screen');
+    screen.style.width = `${width * scale}px`;
+    screen.style.height = `${height * scale}px`;
+    screen.firstChild.style.transform = `scale(${scale})`;
+  });
+}
+addEventListener('resize', fit);
+
+function drawTodo() {
+  $('todo').replaceChildren(...TODO.map(([id, title, how]) => {
+    const box = el('input', undefined, { type: 'checkbox', checked: done.has(id) });
+    box.onchange = () => { box.checked ? done.add(id) : done.delete(id); saveDone(); };
+    const label = el('label'), text = el('span', title);
+    text.append(el('small', how));
+    label.append(box, text);
+    const item = el('li');
+    item.append(label);
+    return item;
+  }));
+  $('count').textContent = `${TODO.filter(([id]) => done.has(id)).length}/${TODO.length}`;
+}
+function saveDone() {
+  localStorage.setItem(DONE_KEY, JSON.stringify([...done]));
+  drawTodo();
+}
+
+function drawTable({ sheep }, before) {
+  const old = new Map(before?.sheep.map((s) => [s.id, s]));
+  const head = el('tr');
+  head.append(el('th'), ...sheep.map((s) => el('th', s.nickname, { className: s.status === 'here' ? '' : 'gone' })));
+  const thead = el('thead'), tbody = el('tbody');
+  thead.append(head);
+  for (const [label, read] of ROWS) {
+    const row = el('tr');
+    row.append(el('th', label, { scope: 'row' }));
+    for (const s of sheep) {
+      const was = old.get(s.id);
+      row.append(el('td', read(s), { className: was && read(was) !== read(s) ? 'changed' : '' }));
+    }
+    tbody.append(row);
+  }
+  $('table').replaceChildren(thead, tbody);
+  const wrong = sheep.flatMap((s) => s.wrong.map((it) => `${s.nickname} ${it}`));
+  $('check').className = wrong.length ? 'hint bad' : 'hint';
+  $('check').textContent = !sheep.length ? '아직 양이 없어요. 폰에서 입장해보세요.'
+    : wrong.length ? `앱이 다르게 세고 있어요. ${wrong.join(' / ')}`
+    : '앱이 보여주는 상태, 털, 양털, 배지 횟수가 DB 기록과 모두 같아요.';
+}
+
+function compare(before, after) {
+  const old = new Map(before.sheep.map((s) => [s.id, s]));
+  const pairs = after.sheep.filter((s) => old.has(s.id)).map((s) => [old.get(s.id), s]);
+  const moved = before.today !== after.today;
+  const lines = after.sheep.flatMap((s) => {
+    const was = old.get(s.id);
+    if (!was) return [`${s.nickname} 입장`];
+    const changes = ROWS.filter(([, read]) => read(was) !== read(s)).map(([label, read]) => `${label} ${read(was)} → ${read(s)}`);
+    if (was.nickname !== s.nickname) changes.unshift(`이름 ${was.nickname} → ${s.nickname}`);
+    if (was.goal !== s.goal) changes.push(`목표 ${was.goal} → ${s.goal}`);
+    if (was.days !== s.days) changes.push('하는 요일이 바뀜');
+    return changes.length ? [`${s.nickname}: ${changes.join(', ')}`] : [];
+  });
+  if (!lines.length && !moved) return false;
+  const item = el('li');
+  item.append(el('time', `${after.today.slice(5).replace('-', '/')} ${after.time}`), moved ? '날짜가 바뀜. ' : '', lines.join(' / '));
+  $('log').prepend(item);
+  const facts = { before, after, moved, some: (test) => pairs.some(([a, b]) => test(a, b)) };
+  const size = done.size;
+  for (const [id, , , happened] of TODO) if (happened?.(facts)) done.add(id);
+  if (done.size !== size) saveDone();
+  return true;
+}
+
+async function poll() {
+  const mine = ++turn;
+  const response = await fetch(`/play/state?room=${roomKey()}`);
+  if (!response.ok) throw new Error();
+  const next = await response.json();
+  // 방이나 시간을 바꾸는 사이에 온 예전 답은 버린다
+  if (mine !== turn) return;
+  $('now').textContent = `${next.today.replaceAll('-', '. ')}. ${next.time}`;
+  document.querySelector('[data-jump=night]').disabled = next.time >= '21:00';
+  $('date').min = addDays(next.today, 1);
+  // 다른 창에서 방을 새로 만들어도 두 폰이 늘 같은 방을 보게 한다
+  if (next.code !== openCode) {
+    openCode = next.code;
+    $('log').replaceChildren();
+    openPhones();
+  }
+  const before = last?.code === next.code ? last : undefined;
+  last = next;
+  if (!before) return drawTable(next);
+  if (compare(before, next)) {
+    drawTable(next, before);
+    phones.forEach((phone, n) => $(`frame${n}`).contentWindow.postMessage('refresh', `http://${PHONES[phone][0]}.${location.host}`));
+  }
+}
+
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const post = async (url) => {
+  const response = await fetch(url, { method: 'POST' });
+  if (!response.ok) throw new Error((await response.json()).message);
+};
+
+async function jump(to) {
+  if (jumping) return;
+  jumping = true;
+  try {
+    await post(`/play/clock?to=${to}`);
+    await poll();
+    openPhones();
+  } catch (error) {
+    $('check').className = 'hint bad';
+    $('check').textContent = error.message || '시간을 못 옮겼어요';
+  } finally {
+    jumping = false;
+  }
+}
+document.querySelectorAll('[data-jump]').forEach((button) => {
+  button.onclick = () => jump(button.dataset.jump === 'night'
+    ? `${last.today}T21:00:00`
+    : `${addDays(last.today, Number(button.dataset.jump))}T12:00:00`);
+});
+$('date').onchange = () => { if ($('date').value) void jump(`${$('date').value}T12:00:00`); };
+$('room').onchange = () => void poll();
+$('restart').onclick = async () => {
+  $('restart').disabled = true;
+  $('restart').textContent = '만드는 중';
+  try {
+    await post('/play/restart');
+    $('date').value = '';
+    await poll();
+  } catch {
+    $('check').className = 'hint bad';
+    $('check').textContent = '방을 못 만들었어요. 다시 눌러보세요.';
+  } finally {
+    $('restart').disabled = false;
+    $('restart').textContent = '방을 새로 만들기';
+  }
+};
+
+fit();
+drawTodo();
+async function loop() {
+  try { await poll(); } catch {
+    $('check').className = 'hint bad';
+    $('check').textContent = '놀이터가 꺼졌어요. 터미널에서 npm run play로 다시 켜주세요.';
+    last = undefined;
+  }
+  setTimeout(loop, 1000);
+}
+loop();
+</script>
+</body>
+</html>
